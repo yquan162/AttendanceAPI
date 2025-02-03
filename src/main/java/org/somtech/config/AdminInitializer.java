@@ -19,7 +19,7 @@ public class AdminInitializer implements CommandLineRunner {
     public void run(String... args) {
         // Create initial admin user if it doesn't exist.
         if (!userDetailsService.userExists("admin")) {
-            userDetailsService.saveUser("admin", "adminPassword123", "ROLE_ADMIN");
+            userDetailsService.saveUser("admin", "password", "ROLE_ADMIN");
         }
     }
 }

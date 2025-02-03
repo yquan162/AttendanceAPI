@@ -1,5 +1,6 @@
 package org.somtech.controller;
 
+import org.somtech.dto.RoleUpdateRequest;
 import org.somtech.dto.UserDto;
 import org.somtech.model.User;
 import org.somtech.repository.UserRepository;
@@ -43,10 +44,13 @@ public class AdminController {
         return ResponseEntity.notFound().build();
     }
 
+    // Updated endpoint: now accepts a RoleUpdateRequest instead of a raw String.
     @PutMapping("/users/{id}/role")
-    public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody String newRole) {
+    public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
+        String newRole = roleUpdateRequest.getNewRole();
         return userRepository.findById(id)
                 .map(user -> {
+                    // Ensure the role string starts with "ROLE_"
                     user.setRole(newRole.startsWith("ROLE_") ? newRole : "ROLE_" + newRole);
                     User updatedUser = userRepository.save(user);
                     return ResponseEntity.ok(new UserDto(

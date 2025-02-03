@@ -31,6 +31,9 @@ dependencies {
 
     // Spring Boot Starter Test (optional, for testing)
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    implementation 'com.google.zxing:core:3.5.0'
+    implementation 'com.google.zxing:javase:3.5.0'
+    implementation 'org.springdoc:springdoc-openapi-ui:1.7.0'
 }
 
 test {

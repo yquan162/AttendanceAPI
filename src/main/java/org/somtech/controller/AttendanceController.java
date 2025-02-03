@@ -1,0 +1,61 @@
+package org.somtech.controller;
+
+import org.somtech.dto.AttendanceResponse;
+import org.somtech.dto.AttendanceScanRequest;
+import org.somtech.model.Attendance;
+import org.somtech.model.Meeting;
+import org.somtech.model.User;
+import org.somtech.repository.AttendanceRepository;
+import org.somtech.repository.MeetingRepository;
+import org.somtech.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDateTime;
+
+@RestController
+@RequestMapping("/api/attendance")
+public class AttendanceController {
+
+    @Autowired
+    private MeetingRepository meetingRepository;
+
+    @Autowired
+    private AttendanceRepository attendanceRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @PostMapping("/scan")
+    public ResponseEntity<AttendanceResponse> scanQrCode(
+            @RequestBody AttendanceScanRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        // Look up the meeting by token.
+        Meeting meeting = meetingRepository.findByToken(request.getToken())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid token"));
+
+        if (!meeting.isActive()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Meeting is not active");
+        }
+
+        // Find the user from the security context.
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Create an attendance record.
+        Attendance attendance = new Attendance();
+        attendance.setUser(user);
+        attendance.setMeeting(meeting);
+        attendance.setTimestamp(LocalDateTime.now());
+
+        attendanceRepository.save(attendance);
+
+        return ResponseEntity.ok(new AttendanceResponse("Attendance recorded successfully"));
+    }
+}
