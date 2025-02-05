@@ -2,10 +2,11 @@ package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.somtech.dto.MeetingRequest;
-import org.somtech.dto.MeetingResponse;
+import org.somtech.dto.*;
+import org.somtech.model.Attendance;
 import org.somtech.model.Meeting;
 import org.somtech.model.MeetingType;
+import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,7 +15,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @RestController
 @Tag(name = "Meeting", description = "Meeting endpoints")
@@ -24,36 +27,61 @@ public class MeetingController {
     @Autowired
     private MeetingRepository meetingRepository;
 
+    @Autowired
+    private AttendanceRepository attendanceRepository;
+
     @SecurityRequirement(name = "Bearer Authentication")
     @PostMapping("/meetings")
     public ResponseEntity<MeetingResponse> createMeeting(@RequestBody MeetingRequest request) {
-        // Create a unique token for this meeting (for instance, using UUID)
         String token = UUID.randomUUID().toString();
-
         Meeting meeting = new Meeting();
         meeting.setMeetingType(MeetingType.valueOf(request.getMeetingType().toUpperCase()));
-        // For subteam meetings, set the subteam value (can be null otherwise)
         meeting.setSubteam(request.getSubteam());
         meeting.setToken(token);
         meeting.setActive(true);
         meeting.setCreatedAt(LocalDateTime.now());
-
         meetingRepository.save(meeting);
 
-        // Construct the data to be embedded in the QR code.
-        // For example, you might include the token in a URL that your client app recognizes.
         String qrData = "https://somtech.mx/api/attendance/scan?token=" + token;
-        String qrCodeImage;
         try {
-            qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
+            String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
+            MeetingResponse response = new MeetingResponse(meeting.getId(), token, qrCodeImage);
+            return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
-
-        MeetingResponse response = new MeetingResponse(meeting.getId(), token, qrCodeImage);
-        return ResponseEntity.ok(response);
     }
 
-    // You could also add endpoints to disable a meeting (set active to false)
-    // or to retrieve attendance records for a meeting.
+    @SecurityRequirement(name = "Bearer Authentication")
+    @GetMapping("/meetings")
+    public List<MeetingDto> getAllMeetings() {
+        return meetingRepository.findAll().stream()
+                .map(MeetingDto::new)
+                .collect(Collectors.toList());
+    }
+
+    @SecurityRequirement(name = "Bearer Authentication")
+    @GetMapping("/meetings/{token}")
+    public ResponseEntity<MeetingDetailsDto> getMeetingByToken(@PathVariable String token) {
+        return meetingRepository.findByToken(token)
+                .map(meeting -> {
+                    List<Attendance> attendances = attendanceRepository.findByMeetingIdWithUser(meeting.getId());
+                    int totalPoints = attendances.size() * getPointsPerMeeting(meeting.getMeetingType());
+                    List<AttendanceDto> attendanceDtos = attendances.stream()
+                            .map(a -> new AttendanceDto(
+                                    a.getUser().getId(),
+                                    a.getUser().getUsername(),
+                                    a.getTimestamp()
+                            ))
+                            .collect(Collectors.toList());
+                    return ResponseEntity.ok(
+                            new MeetingDetailsDto(meeting, attendanceDtos, totalPoints)
+                    );
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    private int getPointsPerMeeting(MeetingType type) {
+        return type == MeetingType.GENERAL ? 2 : 1;
+    }
 }
