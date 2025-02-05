@@ -1,5 +1,9 @@
 package org.somtech.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.*;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JwtService;
@@ -13,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/auth")
+@Tag(name = "Authentication", description = "Authentication endpoints")
 public class AuthController {
 
     @Autowired
@@ -34,7 +39,14 @@ public class AuthController {
         var savedUser = customUserDetailsService.saveUser(request.getUsername(), request.getPassword(), "ROLE_USER");
         return new UserDto(savedUser.getId(), savedUser.getUsername(), savedUser.getRole());
     }
-
+    @Operation(
+            summary = "Authenticate user",
+            description = "Returns JWT token for valid credentials"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Successfully authenticated"),
+            @ApiResponse(responseCode = "401", description = "Invalid credentials")
+    })
     // Login Endpoint
     @PostMapping("/login")
     public AuthResponse login(@RequestBody AuthRequest request) {

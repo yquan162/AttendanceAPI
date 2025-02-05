@@ -1,5 +1,7 @@
 package org.somtech.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.MeetingRequest;
 import org.somtech.dto.MeetingResponse;
 import org.somtech.model.Meeting;
@@ -15,12 +17,14 @@ import java.time.LocalDateTime;
 import java.util.UUID;
 
 @RestController
+@Tag(name = "Meeting", description = "Meeting endpoints")
 @RequestMapping("/api/admin")
 public class MeetingController {
 
     @Autowired
     private MeetingRepository meetingRepository;
 
+    @SecurityRequirement(name = "Bearer Authentication")
     @PostMapping("/meetings")
     public ResponseEntity<MeetingResponse> createMeeting(@RequestBody MeetingRequest request) {
         // Create a unique token for this meeting (for instance, using UUID)
@@ -38,7 +42,7 @@ public class MeetingController {
 
         // Construct the data to be embedded in the QR code.
         // For example, you might include the token in a URL that your client app recognizes.
-        String qrData = "https://yourdomain.com/api/attendance/scan?token=" + token;
+        String qrData = "https://somtech.mx/api/attendance/scan?token=" + token;
         String qrCodeImage;
         try {
             qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);

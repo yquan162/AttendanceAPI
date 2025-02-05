@@ -1,5 +1,7 @@
 package org.somtech.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.RoleUpdateRequest;
 import org.somtech.dto.UserDto;
 import org.somtech.model.User;
@@ -14,12 +16,14 @@ import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/admin")
+@Tag(name = "Admin", description = "Admin endpoints")
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
     @Autowired
     private UserRepository userRepository;
 
+    @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
     public List<UserDto> getAllUsers() {
         return userRepository.findAll().stream()
@@ -27,6 +31,7 @@ public class AdminController {
                 .collect(Collectors.toList());
     }
 
+    @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users/{id}")
     public ResponseEntity<UserDto> getUser(@PathVariable Long id) {
         return userRepository.findById(id)
@@ -35,6 +40,7 @@ public class AdminController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping("/users/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         if (userRepository.existsById(id)) {
@@ -45,6 +51,7 @@ public class AdminController {
     }
 
     // Updated endpoint: now accepts a RoleUpdateRequest instead of a raw String.
+    @SecurityRequirement(name = "Bearer Authentication")
     @PutMapping("/users/{id}/role")
     public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
         String newRole = roleUpdateRequest.getNewRole();

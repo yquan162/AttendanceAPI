@@ -23,14 +23,10 @@ public class JwtService {
     }
 
     public String generateToken(String username) {
-        Claims claims = Jwts.claims()
-                .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
-                .build();
-
         return Jwts.builder()
-                .setClaims(claims)
+                .subject(username)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
                 .signWith(key)
                 .compact();
     }

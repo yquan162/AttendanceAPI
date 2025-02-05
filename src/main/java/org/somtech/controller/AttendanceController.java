@@ -1,5 +1,7 @@
 package org.somtech.controller;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.AttendanceResponse;
 import org.somtech.dto.AttendanceScanRequest;
 import org.somtech.model.Attendance;
@@ -19,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 
 @RestController
+@Tag(name = "Attendance", description = "Attendance endpoints")
 @RequestMapping("/api/attendance")
 public class AttendanceController {
 
@@ -31,6 +34,7 @@ public class AttendanceController {
     @Autowired
     private UserRepository userRepository;
 
+    @SecurityRequirement(name = "Bearer Authentication")
     @PostMapping("/scan")
     public ResponseEntity<AttendanceResponse> scanQrCode(
             @RequestBody AttendanceScanRequest request,

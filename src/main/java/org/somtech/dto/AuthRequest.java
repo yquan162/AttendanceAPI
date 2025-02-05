@@ -1,7 +1,12 @@
 package org.somtech.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 public class AuthRequest {
+    @Schema(example = "admin", description = "Username for login")
     private String username;
+
+    @Schema(example = "password", description = "Password for login")
     private String password;
 
     public AuthRequest() {
