@@ -9,6 +9,8 @@ import org.somtech.dto.AbsenceRequestDto;
 import org.somtech.dto.AbsenceRequestSubmissionDto;
 import org.somtech.dto.UserProfileDto;
 import org.somtech.dto.AttendanceHistoryDto;
+import org.somtech.dto.MeetingDto;
+import org.somtech.dto.UnattendedMeetingDto;
 import org.somtech.model.*;
 import org.somtech.repository.AbsenceRequestRepository;
 import org.somtech.repository.AttendanceRepository;
@@ -16,7 +18,6 @@ import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -126,6 +127,23 @@ public class UserController {
         );
     }
 
+    @Operation(summary = "Get unattended meetings", description = "Retrieve meetings the user hasn't attended")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "List of unattended meetings"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized")
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @GetMapping("/me/unattended-meetings")
+    public List<UnattendedMeetingDto> getUnattendedMeetings(
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        return meetingRepository.findMeetingsNotAttendedByUser(user).stream()
+                .map(UnattendedMeetingDto::new)
+                .collect(Collectors.toList());
+    }
 
     private int calculatePoints(MeetingType type) {
         switch (type) {
