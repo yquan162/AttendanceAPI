@@ -17,7 +17,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/auth")
-@Tag(name = "Authentication", description = "Authentication endpoints")
+@Tag(
+        name = "Authentication",
+        description = "User registration and JWT token generation"
+)
 public class AuthController {
 
     @Autowired
@@ -29,6 +32,14 @@ public class AuthController {
     @Autowired
     private JwtService jwtService;
 
+    @Operation(
+            summary = "Register new user",
+            description = "Creates a new user account with USER role"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "User created successfully"),
+            @ApiResponse(responseCode = "400", description = "Username already exists")
+    })
     // Register Endpoint
     @PostMapping("/register")
     public UserDto registerUser(@RequestBody RegisterRequest request) {
@@ -41,10 +52,10 @@ public class AuthController {
     }
     @Operation(
             summary = "Authenticate user",
-            description = "Returns JWT token for valid credentials"
+            description = "Returns JWT token for authenticated users"
     )
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Successfully authenticated"),
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Authentication successful"),
             @ApiResponse(responseCode = "401", description = "Invalid credentials")
     })
     // Login Endpoint

@@ -1,5 +1,8 @@
 package org.somtech.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.*;
@@ -20,7 +23,10 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @RestController
-@Tag(name = "Meeting", description = "Meeting endpoints")
+@Tag(
+        name = "Meeting",
+        description = "Meeting management operations (Admin only)"
+)
 @RequestMapping("/api/admin")
 public class MeetingController {
 
@@ -30,6 +36,17 @@ public class MeetingController {
     @Autowired
     private AttendanceRepository attendanceRepository;
 
+    @Operation(
+            summary = "Create new meeting",
+            description = "Generates a new meeting with unique QR code token. "
+                    + "Meeting types: GENERAL (2 points), SUBTEAM/TEAM_GENERAL (1 point)"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Meeting created successfully"),
+            @ApiResponse(responseCode = "400", description = "Invalid meeting type"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Insufficient privileges")
+    })
     @SecurityRequirement(name = "Bearer Authentication")
     @PostMapping("/meetings")
     public ResponseEntity<MeetingResponse> createMeeting(@RequestBody MeetingRequest request) {
@@ -54,6 +71,15 @@ public class MeetingController {
 
     // Existing getAllMeetings and getMeetingByToken methods...
 
+    @Operation(
+            summary = "List all meetings",
+            description = "Returns paginated list of all meetings with basic information"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Meetings retrieved"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Insufficient privileges")
+    })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/meetings")
     public List<MeetingDto> getAllMeetings() {
@@ -62,6 +88,16 @@ public class MeetingController {
                 .collect(Collectors.toList());
     }
 
+    @Operation(
+            summary = "Get meeting details",
+            description = "Retrieve full meeting information including attendance records"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Meeting details retrieved"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
+            @ApiResponse(responseCode = "404", description = "Meeting not found")
+    })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/meetings/{token}")
     public ResponseEntity<MeetingDetailsDto> getMeetingByToken(@PathVariable String token) {
@@ -83,6 +119,16 @@ public class MeetingController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @Operation(
+            summary = "Update meeting status",
+            description = "Activate or deactivate a meeting by its token"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Status updated"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
+            @ApiResponse(responseCode = "404", description = "Meeting not found")
+    })
     // New status update method
     @SecurityRequirement(name = "Bearer Authentication")
     @PutMapping("/meetings/{token}/status")

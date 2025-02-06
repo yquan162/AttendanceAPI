@@ -1,5 +1,8 @@
 package org.somtech.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.UserProfileDto;
@@ -21,7 +24,10 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
-@Tag(name = "User", description = "User endpoints")
+@Tag(
+        name = "User",
+        description = "User profile and attendance information"
+)
 @RequestMapping("/api/users")
 public class UserController {
 
@@ -31,6 +37,15 @@ public class UserController {
     @Autowired
     private AttendanceRepository attendanceRepository;
 
+    @Operation(
+            summary = "Get current user profile",
+            description = "Returns authenticated user's details with attendance history and points"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "User profile retrieved"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "404", description = "User not found")
+    })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/me")
     public UserProfileDto getCurrentUser(@AuthenticationPrincipal UserDetails userDetails) {

@@ -1,6 +1,14 @@
 package org.somtech.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(description = "Request body for updating user roles")
 public class RoleUpdateRequest {
+    @Schema(
+            description = "New role for the user",
+            example = "ADMIN",
+            allowableValues = {"USER", "ADMIN"}
+    )
     private String newRole;
 
     public RoleUpdateRequest() {
