@@ -7,13 +7,16 @@ public class AttendanceHistoryDto {
     private String meetingType;
     private int points;
     private String status;
+    private String meetingName;
 
     public AttendanceHistoryDto() {
     }
 
-    public AttendanceHistoryDto(LocalDateTime timestamp, String meetingType, int points, String status) {
+    public AttendanceHistoryDto(LocalDateTime timestamp, String meetingType,
+                                String meetingName, int points, String status) {
         this.timestamp = timestamp;
         this.meetingType = meetingType;
+        this.meetingName = meetingName;  // <-- Added parameter
         this.points = points;
         this.status = status;
     }
@@ -25,4 +28,5 @@ public class AttendanceHistoryDto {
     public void setMeetingType(String meetingType) { this.meetingType = meetingType; }
     public int getPoints() { return points; }
     public void setPoints(int points) { this.points = points; }
+    public String getMeetingName() { return meetingName; }
 }

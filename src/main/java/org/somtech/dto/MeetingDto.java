@@ -1,9 +1,11 @@
 package org.somtech.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.somtech.model.Meeting;
 import org.somtech.model.MeetingType;
 import java.time.LocalDateTime;
 
+@Schema(description = "Meeting data transfer object")
 public class MeetingDto {
     private Long id;
     private MeetingType meetingType;
@@ -11,6 +13,8 @@ public class MeetingDto {
     private String token;
     private boolean active;
     private LocalDateTime createdAt;
+    @Schema(description = "Meeting name", example = "Weekly Team Sync")
+    private String name;
 
     public MeetingDto() {
     }
@@ -22,6 +26,7 @@ public class MeetingDto {
         this.token = meeting.getToken();
         this.active = meeting.isActive();
         this.createdAt = meeting.getCreatedAt();
+        this.name = meeting.getName();  // <-- Added mapping
     }
 
     // Getters and Setters
@@ -37,4 +42,6 @@ public class MeetingDto {
     public void setActive(boolean active) { this.active = active; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
 }

@@ -3,6 +3,7 @@ package org.somtech.model;
 public class MeetingRequest {
     private String meetingType; // "GENERAL", "SUBTEAM", or "TEAM_GENERAL"
     private String subteam;     // Optional – required for SUBTEAM meetings
+    private String name;
 
     public MeetingRequest() {
     }
@@ -27,4 +28,8 @@ public class MeetingRequest {
     public void setSubteam(String subteam) {
         this.subteam = subteam;
     }
+
+    public String getName() { return name; }
+
+    public void setName(String name) { this.name = name; }
 }

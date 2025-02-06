@@ -24,6 +24,8 @@ public class Meeting {
 
     private LocalDateTime createdAt;
 
+    private String name;
+
     // Getters and setters
 
     public Long getId() {
@@ -69,4 +71,8 @@ public class Meeting {
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
     }
+
+    public String getName() { return name; }
+
+    public void setName(String name) { this.name = name; }
 }

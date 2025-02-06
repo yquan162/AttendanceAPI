@@ -91,11 +91,11 @@ public class UserController {
         List<AttendanceHistoryDto> attendanceHistory = attendances.stream()
                 .map(attendance -> {
                     Meeting meeting = attendance.getMeeting();
-                    int points = calculatePoints(meeting.getMeetingType());
                     return new AttendanceHistoryDto(
                             attendance.getTimestamp(),
                             meeting.getMeetingType().toString(),
-                            points,
+                            meeting.getName(),  // <-- Added meeting name
+                            calculatePoints(meeting.getMeetingType()),
                             attendance.getStatus().name()
                     );
                 })

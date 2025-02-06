@@ -13,6 +13,7 @@ public class AbsenceRequestDto {
     private String status;
     private LocalDateTime createdAt;
     private String adminComment;
+    private String meetingName;
 
     public AbsenceRequestDto(AbsenceRequest absenceRequest) {
         this.id = absenceRequest.getId();
@@ -24,6 +25,7 @@ public class AbsenceRequestDto {
         this.status = absenceRequest.getStatus().name();
         this.createdAt = absenceRequest.getCreatedAt();
         this.adminComment = absenceRequest.getAdminComment();
+        this.meetingName = absenceRequest.getMeeting().getName();
     }
 
     // Getters
@@ -36,4 +38,5 @@ public class AbsenceRequestDto {
     public String getStatus() { return status; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getAdminComment() { return adminComment; }
+    public String getMeetingName() { return meetingName; }
 }

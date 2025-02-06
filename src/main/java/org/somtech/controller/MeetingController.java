@@ -50,6 +50,7 @@ public class MeetingController {
     public ResponseEntity<MeetingResponse> createMeeting(@RequestBody MeetingRequest request) {
         String token = UUID.randomUUID().toString();
         Meeting meeting = new Meeting();
+        meeting.setName(request.getName());
         meeting.setMeetingType(MeetingType.valueOf(request.getMeetingType().toUpperCase()));
         meeting.setSubteam(request.getSubteam());
         meeting.setToken(token);
@@ -60,7 +61,8 @@ public class MeetingController {
         String qrData = meeting.getToken(); // Just the token, not a URL
         try {
             String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
-            MeetingResponse response = new MeetingResponse(meeting.getId(), token, qrCodeImage);
+            MeetingResponse response = new MeetingResponse(
+                    meeting.getId(), token, qrCodeImage, meeting.getName());
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
