@@ -10,9 +10,11 @@ public class AbsenceRequest {
     private Long id;
 
     @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
     @ManyToOne
+    @JoinColumn(name = "meeting_id", nullable = false)
     private Meeting meeting;
 
     private String reason;

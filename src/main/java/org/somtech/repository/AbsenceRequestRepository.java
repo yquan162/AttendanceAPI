@@ -11,4 +11,5 @@ public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, 
     List<AbsenceRequest> findByUser(User user);
     List<AbsenceRequest> findByStatus(AbsenceStatus status);
     List<AbsenceRequest> findByMeeting(Meeting meeting);
+    boolean existsByUserAndMeeting(User user, Meeting meeting);
 }

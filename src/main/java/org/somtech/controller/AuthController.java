@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.somtech.dto.*;
 import org.somtech.model.AuthRequest;
 import org.somtech.model.AuthResponse;
@@ -45,9 +46,9 @@ public class AuthController {
     })
     // Register Endpoint
     @PostMapping("/register")
-    public UserDto registerUser(@RequestBody RegisterRequest request) {
+    public UserDto registerUser(@Valid @RequestBody RegisterRequest request) {
         if (customUserDetailsService.userExists(request.getUsername())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Username already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
         }
         // By default, assign 'ROLE_USER'
         var savedUser = customUserDetailsService.saveUser(request.getUsername(), request.getPassword(), "ROLE_USER");
@@ -63,18 +64,17 @@ public class AuthController {
     })
     // Login Endpoint
     @PostMapping("/login")
-    public AuthResponse login(@RequestBody AuthRequest request) {
+    public String login(@Valid @RequestBody AuthRequest request) {
         try {
-            Authentication authentication = authenticationManager.authenticate(
+            authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
                             request.getUsername(),
                             request.getPassword()
                     )
             );
-            String token = jwtService.generateToken(request.getUsername());
-            return new AuthResponse(token);
-        } catch (AuthenticationException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
+            return jwtService.generateToken(request.getUsername());
+        } catch (BadCredentialsException e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
     }
 }

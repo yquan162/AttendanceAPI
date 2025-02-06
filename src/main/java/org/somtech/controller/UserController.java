@@ -53,23 +53,30 @@ public class UserController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @PostMapping("/me/absences")
-    public ResponseEntity<AbsenceRequestDto> submitAbsenceRequest(
+    public AbsenceRequestDto submitAbsenceRequest(
             @RequestBody AbsenceRequestSubmissionDto submission,
-            @AuthenticationPrincipal UserDetails userDetails) {
-
+            @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        // Find the user
         User user = userRepository.findByUsername(userDetails.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
+        // Find the meeting
         Meeting meeting = meetingRepository.findByToken(submission.getMeetingToken())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Meeting not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meeting not found"));
 
+        // Check for existing absence request
+        if (absenceRequestRepository.existsByUserAndMeeting(user, meeting)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Absence request already exists");
+        }
+
+        // Create and save new absence request
         AbsenceRequest absenceRequest = new AbsenceRequest();
         absenceRequest.setUser(user);
         absenceRequest.setMeeting(meeting);
         absenceRequest.setReason(submission.getReason());
 
-        AbsenceRequest savedRequest = absenceRequestRepository.save(absenceRequest);
-        return ResponseEntity.ok(new AbsenceRequestDto(savedRequest));
+        return new AbsenceRequestDto(absenceRequestRepository.save(absenceRequest));
     }
     @Operation(
             summary = "Get current user profile",

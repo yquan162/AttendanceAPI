@@ -38,7 +38,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             try {
                 username = jwtService.extractUsername(token);
             } catch (Exception e) {
-                logger.error("Token validation error: {}", e);
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid authentication");
             }
         }
 
