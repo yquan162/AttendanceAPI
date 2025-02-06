@@ -1,4 +1,4 @@
-package org.somtech.dto;
+package org.somtech.model;
 
 public class MeetingRequest {
     private String meetingType; // "GENERAL", "SUBTEAM", or "TEAM_GENERAL"

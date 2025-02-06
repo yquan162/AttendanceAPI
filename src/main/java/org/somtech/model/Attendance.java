@@ -28,6 +28,8 @@ public class Attendance {
 
     private LocalDateTime timestamp;
 
+    @Enumerated(EnumType.STRING)
+    private AttendanceStatus status = AttendanceStatus.PRESENT;
     // Getters and setters
 
     public Long getId() {
@@ -57,4 +59,8 @@ public class Attendance {
     public void setTimestamp(LocalDateTime timestamp) {
         this.timestamp = timestamp;
     }
+
+    public AttendanceStatus getStatus() { return status; }
+
+    public void setStatus(AttendanceStatus status) { this.status = status; }
 }

@@ -6,14 +6,16 @@ public class AttendanceHistoryDto {
     private LocalDateTime timestamp;
     private String meetingType;
     private int points;
+    private String status;
 
     public AttendanceHistoryDto() {
     }
 
-    public AttendanceHistoryDto(LocalDateTime timestamp, String meetingType, int points) {
+    public AttendanceHistoryDto(LocalDateTime timestamp, String meetingType, int points, String status) {
         this.timestamp = timestamp;
         this.meetingType = meetingType;
         this.points = points;
+        this.status = status;
     }
 
     // Getters and Setters

@@ -5,14 +5,19 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.somtech.dto.RoleUpdateRequest;
+import org.somtech.dto.AbsenceRequestDto;
+import org.somtech.dto.AbsenceRequestResponseDto;
+import org.somtech.model.*;
 import org.somtech.dto.UserDto;
-import org.somtech.model.User;
+import org.somtech.repository.AbsenceRequestRepository;
+import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -28,6 +33,12 @@ public class AdminController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private AbsenceRequestRepository absenceRequestRepository;
+
+    @Autowired
+    private AttendanceRepository attendanceRepository;
 
     @Operation(
             summary = "List all users",
@@ -112,5 +123,81 @@ public class AdminController {
                             updatedUser.getRole()));
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @Operation(summary = "List pending absence requests")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @GetMapping("/absences")
+    public List<AbsenceRequestDto> getPendingAbsenceRequests() {
+        return absenceRequestRepository.findByStatus(AbsenceStatus.PENDING).stream()
+                .map(AbsenceRequestDto::new)
+                .collect(Collectors.toList());
+    }
+
+    @Operation(summary = "Review absence request")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Request reviewed"),
+            @ApiResponse(responseCode = "400", description = "Invalid status"),
+            @ApiResponse(responseCode = "404", description = "Request not found")
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @PutMapping("/absences/{id}")
+    public ResponseEntity<AbsenceRequestDto> reviewAbsenceRequest(
+            @PathVariable Long id,
+            @RequestBody AbsenceRequestResponseDto response) {
+
+        AbsenceRequest absenceRequest = absenceRequestRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Absence request not found"));
+
+        try {
+            AbsenceStatus status = AbsenceStatus.valueOf(response.getStatus().toUpperCase());
+            absenceRequest.setStatus(status);
+            absenceRequest.setAdminComment(response.getAdminComment());
+
+            if (status == AbsenceStatus.APPROVED) {
+                User user = absenceRequest.getUser();
+                Meeting meeting = absenceRequest.getMeeting();
+
+                attendanceRepository.findByUserIdAndMeetingId(user.getId(), meeting.getId())
+                        .ifPresentOrElse(
+                                att -> {
+                                    // Update existing attendance to excused
+                                    att.setStatus(AttendanceStatus.EXCUSED);
+                                    attendanceRepository.save(att);
+                                },
+                                () -> {
+                                    Attendance excusedAttendance = new Attendance();
+                                    excusedAttendance.setUser(user);
+                                    excusedAttendance.setMeeting(meeting);
+                                    excusedAttendance.setStatus(AttendanceStatus.EXCUSED);
+                                    attendanceRepository.save(excusedAttendance);
+                                }
+                        );
+            }
+
+            AbsenceRequest updatedRequest = absenceRequestRepository.save(absenceRequest);
+            return ResponseEntity.ok(new AbsenceRequestDto(updatedRequest));
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status");
+        }
+    }
+
+    @Operation(summary = "List all absence requests")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden")
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @GetMapping("/absences/all")
+    public List<AbsenceRequestDto> getAllAbsenceRequests() {
+        return absenceRequestRepository.findAll().stream()
+                .map(AbsenceRequestDto::new)
+                .collect(Collectors.toList());
     }
 }

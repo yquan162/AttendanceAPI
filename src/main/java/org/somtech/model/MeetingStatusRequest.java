@@ -1,4 +1,4 @@
-package org.somtech.dto;
+package org.somtech.model;
 
 public class MeetingStatusRequest {
     private boolean active;

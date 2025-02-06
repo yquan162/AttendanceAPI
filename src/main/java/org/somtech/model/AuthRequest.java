@@ -1,4 +1,4 @@
-package org.somtech.dto;
+package org.somtech.model;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 

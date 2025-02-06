@@ -5,11 +5,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.somtech.dto.AttendanceResponse;
-import org.somtech.dto.AttendanceScanRequest;
-import org.somtech.model.Attendance;
-import org.somtech.model.Meeting;
-import org.somtech.model.User;
+import org.somtech.model.*;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
@@ -24,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 @RestController
 @Tag(name = "Attendance", description = "Attendance endpoints")
@@ -64,14 +61,13 @@ public class AttendanceController {
         User user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        // Check if user has already attended this meeting
-        if (attendanceRepository.findByUserIdAndMeetingId(user.getId(), meeting.getId()).isPresent()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "You have already recorded attendance for this meeting"
-            );
+        Optional<Attendance> existingAttendance = attendanceRepository.findByUserIdAndMeetingId(user.getId(), meeting.getId());
+        if (existingAttendance.isPresent()) {
+            String message = existingAttendance.get().getStatus() == AttendanceStatus.EXCUSED
+                    ? "You have an excused absence for this meeting"
+                    : "You have already recorded attendance for this meeting";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
-
         Attendance attendance = new Attendance();
         attendance.setUser(user);
         attendance.setMeeting(meeting);

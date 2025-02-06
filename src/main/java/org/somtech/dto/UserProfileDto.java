@@ -7,19 +7,23 @@ public class UserProfileDto {
     private String username;
     private String role;
     private List<AttendanceHistoryDto> attendanceHistory;
+    private List<AbsenceRequestDto> absenceRequests;
     private int totalPoints;
 
     public UserProfileDto() {
     }
 
     public UserProfileDto(Long id, String username, String role,
-                          List<AttendanceHistoryDto> attendanceHistory, int totalPoints) {
+                          List<AttendanceHistoryDto> attendanceHistory, int totalPoints,
+                          List<AbsenceRequestDto> absenceRequests) {
         this.id = id;
         this.username = username;
         this.role = role;
         this.attendanceHistory = attendanceHistory;
         this.totalPoints = totalPoints;
+        this.absenceRequests = absenceRequests;
     }
+
 
     // Getters and Setters
     public Long getId() { return id; }
@@ -34,4 +38,8 @@ public class UserProfileDto {
     }
     public int getTotalPoints() { return totalPoints; }
     public void setTotalPoints(int totalPoints) { this.totalPoints = totalPoints; }
+    public List<AbsenceRequestDto> getAbsenceRequests() { return absenceRequests; }
+    public void setAbsenceRequests(List<AbsenceRequestDto> absenceRequests) {
+        this.absenceRequests = absenceRequests;
+    }
 }

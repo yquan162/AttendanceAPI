@@ -6,9 +6,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.*;
-import org.somtech.model.Attendance;
-import org.somtech.model.Meeting;
-import org.somtech.model.MeetingType;
+import org.somtech.model.*;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.util.QrCodeGenerator;
@@ -59,7 +57,7 @@ public class MeetingController {
         meeting.setCreatedAt(LocalDateTime.now());
         meetingRepository.save(meeting);
 
-        String qrData = "https://somtech.mx/api/attendance/scan?token=" + token;
+        String qrData = meeting.getToken(); // Just the token, not a URL
         try {
             String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
             MeetingResponse response = new MeetingResponse(meeting.getId(), token, qrCodeImage);
