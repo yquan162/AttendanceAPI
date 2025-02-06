@@ -52,6 +52,8 @@ public class MeetingController {
         }
     }
 
+    // Existing getAllMeetings and getMeetingByToken methods...
+
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/meetings")
     public List<MeetingDto> getAllMeetings() {
@@ -77,6 +79,22 @@ public class MeetingController {
                     return ResponseEntity.ok(
                             new MeetingDetailsDto(meeting, attendanceDtos, totalPoints)
                     );
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+    // New status update method
+    @SecurityRequirement(name = "Bearer Authentication")
+    @PutMapping("/meetings/{token}/status")
+    public ResponseEntity<MeetingDto> updateMeetingStatus(
+            @PathVariable String token,
+            @RequestBody MeetingStatusRequest statusRequest
+    ) {
+        return meetingRepository.findByToken(token)
+                .map(meeting -> {
+                    meeting.setActive(statusRequest.isActive());
+                    Meeting updatedMeeting = meetingRepository.save(meeting);
+                    return ResponseEntity.ok(new MeetingDto(updatedMeeting));
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
