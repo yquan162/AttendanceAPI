@@ -201,19 +201,16 @@ public class UserController {
         List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
 
         List<AttendanceHistoryDto> attendanceHistory = attendances.stream()
-                .map(attendance -> {
-                    Meeting meeting = attendance.getMeeting();
-                    return new AttendanceHistoryDto(
-                            attendance.getTimestamp(),
-                            meeting.getMeetingType().toString(),
-                            meeting.getName(),
-                            meeting.getSubteam(),      // Added
-                            meeting.getId(),           // Added
-                            meeting.getToken(),      // Added
-                            calculatePoints(meeting.getMeetingType()),
-                            attendance.getStatus().name()
-                    );
-                })
+                .map(attendance -> new AttendanceHistoryDto(
+                        attendance.getTimestamp(),
+                        attendance.getMeeting().getMeetingType().toString(),
+                        attendance.getMeeting().getName(),
+                        attendance.getMeeting().getSubteam(),
+                        attendance.getMeeting().getId(),
+                        attendance.getMeeting().getToken(),
+                        calculatePoints(attendance.getMeeting().getMeetingType()),
+                        attendance.getStatus().name()  // Critical parameter position
+                ))
                 .collect(Collectors.toList());
 
         int totalPoints = attendanceHistory.stream()

@@ -1,5 +1,8 @@
 package org.somtech.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.LocalDateTime;
 
 public class AttendanceHistoryDto {
@@ -10,6 +13,7 @@ public class AttendanceHistoryDto {
     private Long meetingId;       // Added
     private String meetingToken;  // Added
     private int points;
+    @Schema(description = "Attendance status", example = "EXCUSED")
     private String status;
 
     public AttendanceHistoryDto(LocalDateTime timestamp, String meetingType,
@@ -36,4 +40,6 @@ public class AttendanceHistoryDto {
     public String getSubteam() { return subteam; }
     public Long getMeetingId() { return meetingId; }
     public String getMeetingToken() { return meetingToken; }
+    @JsonProperty("status")
+    public String getStatus() { return status; }
 }

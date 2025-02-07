@@ -11,11 +11,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.somtech.dto.AbsenceRequestDto;
-import org.somtech.dto.AbsenceRequestResponseDto;
-import org.somtech.dto.AttendanceDto;
+import org.somtech.dto.*;
 import org.somtech.model.*;
-import org.somtech.dto.UserDto;
 import org.somtech.repository.AbsenceRequestRepository;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
@@ -30,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @RestController
@@ -100,49 +98,6 @@ public class AdminController {
         return userRepository.findAll().stream()
                 .map(user -> new UserDto(user.getId(), user.getUsername(), user.getRole()))
                 .collect(Collectors.toList());
-    }
-
-    @Operation(
-            summary = "Get user by ID",
-            description = "Retrieve detailed information about a specific user"
-    )
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "User found"),
-            @ApiResponse(responseCode = "401",
-                    description = "Unauthorized",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
-                            )
-                    )
-            ),
-            @ApiResponse(responseCode = "403",
-                    description = "Insufficient privileges",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Insufficient privileges\", \"message\": null}"
-                            )
-                    )
-            ),
-            @ApiResponse(responseCode = "404",
-                    description = "User not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"User not found\", \"message\": null}"
-                            )
-                    )
-            )
-    })
-    @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/users/{id}")
-    public ResponseEntity<UserDto> getUser(@PathVariable Long id) {
-        return userRepository.findById(id)
-                .map(user -> new UserDto(user.getId(), user.getUsername(), user.getRole()))
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
     }
 
     @Operation(
@@ -345,6 +300,7 @@ public class AdminController {
                                     excusedAttendance.setUser(user);
                                     excusedAttendance.setMeeting(meeting);
                                     excusedAttendance.setStatus(AttendanceStatus.EXCUSED);
+                                    excusedAttendance.setTimestamp(LocalDateTime.now()); // Add timestamp
                                     attendanceRepository.save(excusedAttendance);
                                 }
                         );
@@ -587,5 +543,82 @@ public class AdminController {
                         savedAttendance.getTimestamp(),
                         savedAttendance.getStatus().toString()
                 ));
+    }
+    @GetMapping("/users/{identifier}")
+    @Operation(
+            summary = "Get user profile",
+            description = "Retrieve user details by username or ID (Admin only)",
+            tags = {"Admin"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "User profile retrieved",
+                    content = @Content(schema = @Schema(implementation = UserProfileDto.class))
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "User not found",
+                    content = @Content(
+                            examples = @ExampleObject(value = "{\"error\": \"User not found\"}")
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<UserProfileDto> getUserProfile(
+            @Parameter(description = "Username or numeric ID", example = "john_doe or 123")
+            @PathVariable String identifier) {
+
+        User user = userRepository.findByUsername(identifier)
+                .or(() -> {
+                    try {
+                        Long id = Long.parseLong(identifier);
+                        return userRepository.findById(id);
+                    } catch (NumberFormatException e) {
+                        return Optional.empty();
+                    }
+                })
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Reuse existing profile construction logic
+        List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
+        List<AbsenceRequest> absenceRequests = absenceRequestRepository.findByUser(user);
+
+        return ResponseEntity.ok(buildUserProfileDto(user, attendances, absenceRequests));
+    }
+
+    private UserProfileDto buildUserProfileDto(User user, List<Attendance> attendances,
+                                               List<AbsenceRequest> absenceRequests) {
+        List<AttendanceHistoryDto> history = attendances.stream()
+                .map(att -> new AttendanceHistoryDto(
+                        att.getTimestamp(),
+                        att.getMeeting().getMeetingType().toString(),
+                        att.getMeeting().getName(),
+                        att.getMeeting().getSubteam(),
+                        att.getMeeting().getId(),
+                        att.getMeeting().getToken(),
+                        calculatePoints(att.getMeeting().getMeetingType()),
+                        att.getStatus().name()
+                ))
+                .collect(Collectors.toList());
+
+        int totalPoints = history.stream().mapToInt(AttendanceHistoryDto::getPoints).sum();
+
+        return new UserProfileDto(
+                user.getId(),
+                user.getUsername(),
+                user.getRole(),
+                history,
+                totalPoints,
+                absenceRequests.stream().map(AbsenceRequestDto::new).collect(Collectors.toList())
+        );
+    }
+    private int calculatePoints(MeetingType type) {
+        switch (type) {
+            case GENERAL: return 2;
+            case SUBTEAM:
+            case TEAM_GENERAL: return 1;
+            default: return 0;
+        }
     }
 }
