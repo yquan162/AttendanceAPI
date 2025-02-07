@@ -206,7 +206,10 @@ public class UserController {
                     return new AttendanceHistoryDto(
                             attendance.getTimestamp(),
                             meeting.getMeetingType().toString(),
-                            meeting.getName(),  // <-- Added meeting name
+                            meeting.getName(),
+                            meeting.getSubteam(),      // Added
+                            meeting.getId(),           // Added
+                            meeting.getToken(),      // Added
                             calculatePoints(meeting.getMeetingType()),
                             attendance.getStatus().name()
                     );
