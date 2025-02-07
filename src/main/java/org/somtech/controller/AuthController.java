@@ -7,7 +7,9 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import com.google.common.util.concurrent.RateLimiter;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
 import org.somtech.model.AuthRequest;
@@ -23,7 +25,9 @@ import org.springframework.security.authentication.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -46,13 +50,18 @@ public class AuthController {
     private final RegistrationConfig registrationConfig;
 
     @Autowired
+    private final RateLimiter rateLimiter;
+
+    @Autowired
     public AuthController(
             AuthenticationManager authenticationManager,
             CustomUserDetailsService customUserDetailsService,
             JwtService jwtService,
-            RegistrationConfig registrationConfig
+            RegistrationConfig registrationConfig,
+            RateLimiter rateLimiter
     ){
         this.registrationConfig = registrationConfig;
+        this.rateLimiter = rateLimiter;
     };
 
     // Register Endpoint
@@ -155,20 +164,38 @@ public class AuthController {
                                     value = "{\"error\": \"Unauthorized\", \"message\": \"Invalid credentials\"}"
                             )
                     )
-            )
-    })
-    @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody AuthRequest request) {
-        try {
-            authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            request.getUsername(),
-                            request.getPassword()
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Too many requests",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Too Many Requests\", \"message\": null}"
+                            )
                     )
-            );
-            return new AuthResponse(jwtService.generateToken(request.getUsername()));
-        } catch (BadCredentialsException e) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+            )
+
+    })
+        @PostMapping("/login")
+        public AuthResponse login(@Valid @RequestBody AuthRequest request,
+            HttpServletRequest servletRequest){
+
+            rateLimiter.acquire();
+            boolean result = rateLimiter.tryAcquire(2, 50, TimeUnit.MILLISECONDS);
+            if (!result) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+            }
+            try {
+                authenticationManager.authenticate(
+                        new UsernamePasswordAuthenticationToken(
+                                request.getUsername(),
+                                request.getPassword()
+                        )
+                );
+                return new AuthResponse(jwtService.generateToken(request.getUsername()));
+            } catch (BadCredentialsException e) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+            }
         }
     }
-}

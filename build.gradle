@@ -41,6 +41,9 @@ dependencies {
 
     // For javax.servlet
     implementation 'javax.servlet:servlet-api:2.5'
+
+    //Guava for rate limiting
+    implementation 'com.google.guava:guava:33.4.0-jre'
 }
 
 test {

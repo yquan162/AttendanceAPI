@@ -161,6 +161,12 @@ public class AdminController {
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
         String newRole = roleUpdateRequest.getNewRole();
+        if (!List.of("USER", "ADMIN").contains(newRole)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid role. Valid values: USER, ADMIN"
+            );
+        }
         return userRepository.findById(id)
                 .map(user -> {
                     // Ensure the role string starts with "ROLE_"
