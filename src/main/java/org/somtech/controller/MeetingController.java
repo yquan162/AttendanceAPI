@@ -1,6 +1,11 @@
 package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -34,19 +39,47 @@ public class MeetingController {
     @Autowired
     private AttendanceRepository attendanceRepository;
 
+    @PostMapping("/meetings")
     @Operation(
             summary = "Create new meeting",
-            description = "Generates a new meeting with unique QR code token. "
-                    + "Meeting types: GENERAL (2 points), SUBTEAM/TEAM_GENERAL (1 point)"
+            description = "Generate meeting with unique QR code token",
+            tags = {"Admin"}
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Meeting created successfully"),
-            @ApiResponse(responseCode = "400", description = "Invalid meeting type"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Meeting created successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = MeetingResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "meetingId": 5,
+                    "token": "550e8400-e29b-41d4-a716-446655440000",
+                    "qrCodeImage": "iVBORw0KGgoAAAANSUhEUgAAA...",
+                    "name": "Team Workshop"
+                }"""
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid meeting type",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid meeting type\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthorized access",
+                    content = @Content(mediaType = "application/json")
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @PostMapping("/meetings")
     public ResponseEntity<MeetingResponse> createMeeting(@RequestBody MeetingRequest request) {
         String token = UUID.randomUUID().toString();
         Meeting meeting = new Meeting();
@@ -71,36 +104,62 @@ public class MeetingController {
 
     // Existing getAllMeetings and getMeetingByToken methods...
 
+    @GetMapping("/meetings")
     @Operation(
             summary = "List all meetings",
-            description = "Returns paginated list of all meetings with basic information"
+            description = "Retrieve paginated meeting list",
+            tags = {"Admin"}
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Meetings retrieved"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Meetings retrieved",
+                    content = @Content(
+                            mediaType = "application/json",
+                            array = @ArraySchema(schema = @Schema(implementation = MeetingDto.class)),
+                            examples = @ExampleObject(
+                                    value = "[{\"id\":1,\"name\":\"General Assembly\",\"active\":true}]"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/meetings")
     public List<MeetingDto> getAllMeetings() {
         return meetingRepository.findAll().stream()
                 .map(MeetingDto::new)
                 .collect(Collectors.toList());
     }
 
+    @GetMapping("/meetings/{token}")
     @Operation(
             summary = "Get meeting details",
-            description = "Retrieve full meeting information including attendance records"
+            description = "Retrieve attendance records for a meeting",
+            tags = {"Admin"}
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Meeting details retrieved"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Meeting details",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = MeetingDetailsDto.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "id": 5,
+                    "name": "Safety Training",
+                    "attendances": [
+                        {"userId":1,"username":"john","timestamp":"2023-07-25T09:05:00"}
+                    ],
+                    "totalPoints": 15
+                }"""
+                            )
+                    )
+            ),
             @ApiResponse(responseCode = "404", description = "Meeting not found")
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/meetings/{token}")
-    public ResponseEntity<MeetingDetailsDto> getMeetingByToken(@PathVariable String token) {
+    public ResponseEntity<MeetingDetailsDto> getMeetingByToken(@Parameter(description = "Meeting token", example = "550e8400-e29b-41d4-a716-446655440000") @PathVariable String token) {
         return meetingRepository.findByToken(token)
                 .map(meeting -> {
                     List<Attendance> attendances = attendanceRepository.findByMeetingIdWithUser(meeting.getId());
@@ -119,20 +178,29 @@ public class MeetingController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
+    @PutMapping("/meetings/{token}/status")
     @Operation(
-            summary = "Update meeting status",
-            description = "Activate or deactivate a meeting by its token"
+            summary = "Toggle meeting activity",
+            description = "Activate/deactivate a meeting",
+            tags = {"Admin"}
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Status updated"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Status updated",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = MeetingDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"id\":5,\"name\":\"Workshop\",\"active\":false}"
+                            )
+                    )
+            ),
             @ApiResponse(responseCode = "404", description = "Meeting not found")
     })
-    // New status update method
     @SecurityRequirement(name = "Bearer Authentication")
-    @PutMapping("/meetings/{token}/status")
     public ResponseEntity<MeetingDto> updateMeetingStatus(
+            @Parameter(description = "Meeting token", example = "550e8400-e29b-41d4-a716-446655440000")
             @PathVariable String token,
             @RequestBody MeetingStatusRequest statusRequest
     ) {

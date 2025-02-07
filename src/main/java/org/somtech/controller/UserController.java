@@ -1,6 +1,10 @@
 package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -46,14 +50,35 @@ public class UserController {
     @Autowired
     private MeetingRepository meetingRepository;
 
-    @Operation(summary = "Submit absence request")
+    @PostMapping("/me/absences")
+    @Operation(
+            summary = "Submit absence request",
+            description = "Create new absence request for a specific meeting",
+            tags = {"User"}
+    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Absence request submitted"),
-            @ApiResponse(responseCode = "400", description = "Invalid request data"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Absence request submitted",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = AbsenceRequestDto.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "id": 1,
+                    "meetingToken": "550e8400-e29b",
+                    "reason": "Family emergency",
+                    "status": "PENDING"
+                }"""
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "400", description = "Invalid meeting token"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "409", description = "Duplicate request")
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @PostMapping("/me/absences")
     public AbsenceRequestDto submitAbsenceRequest(
             @RequestBody AbsenceRequestSubmissionDto submission,
             @AuthenticationPrincipal UserDetails userDetails
@@ -79,17 +104,50 @@ public class UserController {
 
         return new AbsenceRequestDto(absenceRequestRepository.save(absenceRequest));
     }
+    @GetMapping("/me")
     @Operation(
             summary = "Get current user profile",
-            description = "Returns authenticated user's details with attendance history and points"
+            description = "Retrieve authenticated user details with attendance history",
+            tags = {"User"}
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "User profile retrieved"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "404", description = "User not found")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Profile retrieved successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = UserProfileDto.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "id": 1,
+                    "username": "johndoe",
+                    "role": "ROLE_USER",
+                    "attendanceHistory": [
+                        {
+                            "timestamp": "2023-07-20T14:30:00",
+                            "meetingType": "GENERAL",
+                            "points": 2,
+                            "status": "PRESENT"
+                        }
+                    ],
+                    "totalPoints": 15
+                }"""
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthenticated access",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Full authentication required\"}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/me")
     public UserProfileDto getCurrentUser(@AuthenticationPrincipal UserDetails userDetails) {
         User user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -127,13 +185,27 @@ public class UserController {
         );
     }
 
-    @Operation(summary = "Get unattended meetings", description = "Retrieve meetings the user hasn't attended")
+    @GetMapping("/me/unattended-meetings")
+    @Operation(
+            summary = "List unattended meetings",
+            description = "Retrieve meetings the user hasn't attended",
+            tags = {"User"}
+    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "List of unattended meetings"),
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "List retrieved",
+                    content = @Content(
+                            mediaType = "application/json",
+                            array = @ArraySchema(schema = @Schema(implementation = UnattendedMeetingDto.class)),
+                            examples = @ExampleObject(
+                                    value = "[{\"id\":5,\"name\":\"Safety Training\",\"meetingType\":\"GENERAL\",\"createdAt\":\"2023-07-25T09:00:00\"}]"
+                            )
+                    )
+            ),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/me/unattended-meetings")
     public List<UnattendedMeetingDto> getUnattendedMeetings(
             @AuthenticationPrincipal UserDetails userDetails
     ) {

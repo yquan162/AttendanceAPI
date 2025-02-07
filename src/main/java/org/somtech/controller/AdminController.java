@@ -1,6 +1,11 @@
 package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -114,20 +119,46 @@ public class AdminController {
         return ResponseEntity.notFound().build();
     }
 
+    @PutMapping("/users/{id}/role")
     @Operation(
             summary = "Update user role",
-            description = "Change a user's role. Valid roles: ROLE_USER, ROLE_ADMIN"
+            description = "Modify user privileges (ADMIN/USER)",
+            tags = {"Admin"}
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Role updated"),
-            @ApiResponse(responseCode = "400", description = "Invalid role specified"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
-            @ApiResponse(responseCode = "404", description = "User not found")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Role updated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = UserDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"id\": 1, \"username\": \"admin\", \"role\": \"ROLE_ADMIN\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid role specified",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid role specified\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "User not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Not Found\", \"message\": \"User not found\"}"
+                            )
+                    )
+            )
     })
-    // Updated endpoint: now accepts a RoleUpdateRequest instead of a raw String.
     @SecurityRequirement(name = "Bearer Authentication")
-    @PutMapping("/users/{id}/role")
     public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
         String newRole = roleUpdateRequest.getNewRole();
         return userRepository.findById(id)
@@ -143,29 +174,58 @@ public class AdminController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    @Operation(summary = "List pending absence requests")
+    @GetMapping("/absences")
+    @Operation(
+            summary = "List pending absence requests",
+            description = "Retrieve unprocessed absence requests",
+            tags = {"Admin"}
+    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "List retrieved"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Forbidden")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Pending requests",
+                    content = @Content(
+                            mediaType = "application/json",
+                            array = @ArraySchema(schema = @Schema(implementation = AbsenceRequestDto.class))
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/absences")
     public List<AbsenceRequestDto> getPendingAbsenceRequests() {
         return absenceRequestRepository.findByStatus(AbsenceStatus.PENDING).stream()
                 .map(AbsenceRequestDto::new)
                 .collect(Collectors.toList());
     }
 
-    @Operation(summary = "Review absence request")
+    @PutMapping("/absences/{id}")
+    @Operation(
+            summary = "Process absence request",
+            description = "Approve/deny absence requests",
+            tags = {"Admin"}
+    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Request reviewed"),
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Request updated",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = AbsenceRequestDto.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "id":1,
+                    "status":"APPROVED",
+                    "adminComment":"Approved for medical reasons"
+                }"""
+                            )
+                    )
+            ),
             @ApiResponse(responseCode = "400", description = "Invalid status"),
             @ApiResponse(responseCode = "404", description = "Request not found")
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @PutMapping("/absences/{id}")
     public ResponseEntity<AbsenceRequestDto> reviewAbsenceRequest(
+            @Parameter(description = "Absence Request ID", example = "1")
             @PathVariable Long id,
             @RequestBody AbsenceRequestResponseDto response) {
 
@@ -205,14 +265,23 @@ public class AdminController {
         }
     }
 
-    @Operation(summary = "List all absence requests")
+    @GetMapping("/absences/all")
+    @Operation(
+            summary = "List all absence requests",
+            description = "Retrieve complete history of absence requests",
+            tags = {"Admin"}
+    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "List retrieved"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Forbidden")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "All requests",
+                    content = @Content(
+                            mediaType = "application/json",
+                            array = @ArraySchema(schema = @Schema(implementation = AbsenceRequestDto.class))
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/absences/all")
     public List<AbsenceRequestDto> getAllAbsenceRequests() {
         return absenceRequestRepository.findAll().stream()
                 .map(AbsenceRequestDto::new)
@@ -220,14 +289,28 @@ public class AdminController {
     }
 
     @PutMapping("/users/{id}/username")
-    @Operation(summary = "Update user's username", description = "Admin can change a user's username while preserving account data")
+    @Operation(
+            summary = "Update username",
+            description = "Change user's login identifier",
+            tags = {"Admin"}
+    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Username updated"),
-            @ApiResponse(responseCode = "404", description = "User not found"),
-            @ApiResponse(responseCode = "409", description = "Username already exists")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Username updated",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = UserDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"id\":1,\"username\":\"new_username\",\"role\":\"USER\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "409", description = "Username exists")
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<UserDto> updateUsername(
+            @Parameter(description = "User ID", example = "1")
             @PathVariable Long id,
             @Valid @RequestBody UsernameUpdateRequest request
     ) {
@@ -248,13 +331,18 @@ public class AdminController {
     }
 
     @PutMapping("/users/{id}/password")
-    @Operation(summary = "Reset user's password", description = "Admin can reset a user's password")
+    @Operation(
+            summary = "Reset password",
+            description = "Force-set user password",
+            tags = {"Admin"}
+    )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Password reset"),
+            @ApiResponse(responseCode = "200", description = "Password updated"),
             @ApiResponse(responseCode = "404", description = "User not found")
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<?> resetPassword(
+            @Parameter(description = "User ID", example = "1")
             @PathVariable Long id,
             @RequestBody @Valid PasswordResetRequest request
     ) {

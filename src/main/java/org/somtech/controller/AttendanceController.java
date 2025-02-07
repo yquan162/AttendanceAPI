@@ -1,6 +1,9 @@
 package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -38,12 +41,36 @@ public class AttendanceController {
 
     @Operation(
             summary = "Record attendance",
-            description = "Scan QR code to record user attendance for a meeting"
+            description = "Scan QR code to register meeting attendance",
+            tags = {"Attendance"}
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Attendance recorded"),
-            @ApiResponse(responseCode = "400", description = "Invalid/expired token or already attended"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized")
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Attendance recorded",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = AttendanceResponse.class),
+                            examples = @ExampleObject(
+                                    value = "{\"message\": \"Attendance recorded successfully\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid/expired token",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid token\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Unauthenticated access",
+                    content = @Content(mediaType = "application/json")
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @PostMapping("/scan")
