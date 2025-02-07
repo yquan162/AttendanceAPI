@@ -19,13 +19,13 @@ import org.somtech.model.User;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -49,19 +49,19 @@ public class AuthController {
     @Autowired
     private final RegistrationConfig registrationConfig;
 
-    @Autowired
-    private final RateLimiter rateLimiter;
+    private final RateLimiter loginRateLimiter;
+
+    private final RateLimiter registrationRateLimiter;
 
     @Autowired
     public AuthController(
-            AuthenticationManager authenticationManager,
-            CustomUserDetailsService customUserDetailsService,
-            JwtService jwtService,
             RegistrationConfig registrationConfig,
-            RateLimiter rateLimiter
+            @Qualifier("loginRateLimiter") RateLimiter loginRateLimiter,
+            @Qualifier("registrationRateLimiter") RateLimiter registrationRateLimiter
     ){
         this.registrationConfig = registrationConfig;
-        this.rateLimiter = rateLimiter;
+        this.loginRateLimiter = loginRateLimiter;
+        this.registrationRateLimiter = registrationRateLimiter;
     };
 
     // Register Endpoint
@@ -102,9 +102,24 @@ public class AuthController {
                                     value = "{\"error\": \"Conflict\", \"message\": \"Username already exists\"}"
                             )
                     )
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Too many requests",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Too Many Requests\", \"message\": null}"
+                            )
+                    )
             )
     })
     public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest request) {
+        registrationRateLimiter.acquire();
+        boolean result = registrationRateLimiter.tryAcquire(1, 50, TimeUnit.MILLISECONDS);
+        if (!result) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+        }
         if (!registrationConfig.isEnabled()) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("message", "User registration is currently disabled"));
@@ -181,8 +196,8 @@ public class AuthController {
         public AuthResponse login(@Valid @RequestBody AuthRequest request,
             HttpServletRequest servletRequest){
 
-            rateLimiter.acquire();
-            boolean result = rateLimiter.tryAcquire(2, 50, TimeUnit.MILLISECONDS);
+            loginRateLimiter.acquire();
+            boolean result = loginRateLimiter.tryAcquire(2, 50, TimeUnit.MILLISECONDS);
             if (!result) {
                 throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
             }

@@ -69,8 +69,24 @@ public class AdminController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Users retrieved"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges")
+            @ApiResponse(responseCode = "401",
+                    description = "Unauthorized",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "403",
+                    description = "Insufficient privileges",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Insufficient privileges\", \"message\": null}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
@@ -86,9 +102,33 @@ public class AdminController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User found"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
-            @ApiResponse(responseCode = "404", description = "User not found")
+            @ApiResponse(responseCode = "401",
+                    description = "Unauthorized",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "403",
+                    description = "Insufficient privileges",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Insufficient privileges\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "404",
+                    description = "User not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"User not found\", \"message\": null}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users/{id}")
@@ -105,9 +145,33 @@ public class AdminController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User deleted"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
-            @ApiResponse(responseCode = "404", description = "User not found")
+            @ApiResponse(responseCode = "401",
+                    description = "Unauthorized",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "403",
+                    description = "Insufficient privileges",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Insufficient privileges\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "404",
+                    description = "User not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"User not found\", \"message\": null}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping("/users/{id}")
@@ -226,8 +290,24 @@ public class AdminController {
                             )
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Invalid status"),
-            @ApiResponse(responseCode = "404", description = "Request not found")
+            @ApiResponse(responseCode = "400",
+                    description = "Invalid status",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Invalid status\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "404",
+                    description = "Request not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Request not found\", \"message\": null}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<AbsenceRequestDto> reviewAbsenceRequest(
@@ -344,7 +424,15 @@ public class AdminController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Password updated"),
-            @ApiResponse(responseCode = "404", description = "User not found")
+            @ApiResponse(responseCode = "404",
+                    description = "User not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"User not found\", \"message\": null}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<?> resetPassword(

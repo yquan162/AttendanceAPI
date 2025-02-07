@@ -1,5 +1,6 @@
 package org.somtech.controller;
 
+import com.google.common.util.concurrent.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -21,6 +22,7 @@ import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @RestController
@@ -49,6 +52,10 @@ public class UserController {
 
     @Autowired
     private MeetingRepository meetingRepository;
+
+    @Autowired
+    @Qualifier("absenceRequestRateLimiter")
+    private RateLimiter absenceRequestRateLimiter;
 
     @PostMapping("/me/absences")
     @Operation(
@@ -74,15 +81,54 @@ public class UserController {
                             )
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Invalid meeting token"),
-            @ApiResponse(responseCode = "401", description = "Unauthorized"),
-            @ApiResponse(responseCode = "409", description = "Duplicate request")
+            @ApiResponse(responseCode = "400",
+                    description = "Invalid meeting token",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Invalid meeting token\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "401",
+                    description = "Unauthorized",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "409",
+                    description = "Duplicate request",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Duplicate request\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Too many requests",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Too Many Requests\", \"message\": null}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public AbsenceRequestDto submitAbsenceRequest(
             @RequestBody AbsenceRequestSubmissionDto submission,
             @AuthenticationPrincipal UserDetails userDetails
     ) {
+        absenceRequestRateLimiter.acquire();
+        boolean result = absenceRequestRateLimiter.tryAcquire(1, 50, TimeUnit.MILLISECONDS);
+        if (!result) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+        }
         // Find the user
         User user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));

@@ -48,8 +48,24 @@ public class AdminConfigController {
                             examples = @ExampleObject(value = "{\"enabled\":false}")
                     )
             ),
-            @ApiResponse(responseCode = "400", description = "Invalid request format"),
-            @ApiResponse(responseCode = "403", description = "Forbidden")
+            @ApiResponse(responseCode = "400",
+                    description = "Invalid request format",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Invalid request format\", \"message\": null}"
+                            )
+                    )
+            ),
+            @ApiResponse(responseCode = "403",
+                    description = "Forbidden",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Forbidden\", \"message\": null}"
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<RegistrationConfigDto> updateRegistrationStatus(

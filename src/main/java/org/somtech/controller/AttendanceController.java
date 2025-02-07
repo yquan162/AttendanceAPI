@@ -1,5 +1,6 @@
 package org.somtech.controller;
 
+import com.google.common.util.concurrent.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -13,6 +14,7 @@ import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @Tag(name = "Attendance", description = "Attendance endpoints")
@@ -38,6 +41,10 @@ public class AttendanceController {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    @Qualifier("scanRateLimiter")
+    private RateLimiter scanRateLimiter;
 
     @Operation(
             summary = "Record attendance",
@@ -70,6 +77,16 @@ public class AttendanceController {
                     responseCode = "401",
                     description = "Unauthenticated access",
                     content = @Content(mediaType = "application/json")
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Too many requests",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Too Many Requests\", \"message\": null}"
+                            )
+                    )
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
@@ -77,6 +94,12 @@ public class AttendanceController {
     public ResponseEntity<AttendanceResponse> scanQrCode(
             @RequestBody AttendanceScanRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
+
+        scanRateLimiter.acquire();
+        boolean result = scanRateLimiter.tryAcquire(1, 50, TimeUnit.MILLISECONDS);
+        if (!result) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+        }
 
         Meeting meeting = meetingRepository.findByToken(request.getToken())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid token"));
