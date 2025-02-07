@@ -91,7 +91,7 @@ public class MeetingController {
         meeting.setCreatedAt(LocalDateTime.now());
         meetingRepository.save(meeting);
 
-        String qrData = meeting.getToken(); // Just the token, not a URL
+        String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken(); // Just the token, not a URL
         try {
             String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
             MeetingResponse response = new MeetingResponse(

@@ -90,9 +90,9 @@ public class AttendanceController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @PostMapping("/scan")
+    @PostMapping("/scan/{token}")
     public ResponseEntity<AttendanceResponse> scanQrCode(
-            @RequestBody AttendanceScanRequest request,
+            @PathVariable String token,
             @AuthenticationPrincipal UserDetails userDetails) {
 
         scanRateLimiter.acquire();
@@ -101,7 +101,7 @@ public class AttendanceController {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
 
-        Meeting meeting = meetingRepository.findByToken(request.getToken())
+        Meeting meeting = meetingRepository.findByToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid token"));
 
         if (!meeting.isActive()) {

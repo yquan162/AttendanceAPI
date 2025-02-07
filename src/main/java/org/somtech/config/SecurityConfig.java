@@ -73,6 +73,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/admin/users/**").hasRole("ADMIN") // Add this line
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/admin/config/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session
