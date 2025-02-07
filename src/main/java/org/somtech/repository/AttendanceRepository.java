@@ -1,6 +1,8 @@
 package org.somtech.repository;
 
 import org.somtech.model.Attendance;
+import org.somtech.model.Meeting;
+import org.somtech.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
@@ -16,4 +18,7 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
     List<Attendance> findByMeetingIdWithUser(Long meetingId);
 
     Optional<Attendance> findByUserIdAndMeetingId(Long userId, Long meetingId);
+
+    Optional<Attendance> findByUserAndMeeting(User user, Meeting meeting);
+    boolean existsByUserIdAndMeetingId(Long userId, Long meetingId);
 }

@@ -13,10 +13,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.somtech.dto.AbsenceRequestDto;
 import org.somtech.dto.AbsenceRequestResponseDto;
+import org.somtech.dto.AttendanceDto;
 import org.somtech.model.*;
 import org.somtech.dto.UserDto;
 import org.somtech.repository.AbsenceRequestRepository;
 import org.somtech.repository.AttendanceRepository;
+import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -26,6 +28,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -46,6 +49,9 @@ public class AdminController {
 
     @Autowired
     private AttendanceRepository attendanceRepository;
+
+    @Autowired
+    private MeetingRepository meetingRepository;
 
     @Autowired
     private final PasswordEncoder passwordEncoder;
@@ -447,5 +453,139 @@ public class AdminController {
                     return ResponseEntity.ok().build();
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+    @DeleteMapping("/attendance/{username}/{meetingToken}")
+    @Operation(
+            summary = "Remove attendance record",
+            description = "Delete a user's attendance for a specific meeting",
+            tags = {"Admin"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Attendance removed successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "User/meeting not found or no attendance record",
+                    content = @Content(
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Attendance record not found\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> removeAttendance(
+            @Parameter(description = "Username of user to modify", example = "john_doe")
+            @PathVariable String username,
+
+            @Parameter(description = "Meeting token from QR code", example = "550e8400-e29b-41d4-a716-446655440000")
+            @PathVariable String meetingToken) {
+
+        // Find user
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Find meeting
+        Meeting meeting = meetingRepository.findByToken(meetingToken)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meeting not found"));
+
+        // Find and delete attendance
+        attendanceRepository.findByUserIdAndMeetingId(user.getId(), meeting.getId())
+                .ifPresentOrElse(
+                        attendance -> {
+                            attendanceRepository.delete(attendance);
+
+                            // Optional: Delete related approved absence requests
+                            absenceRequestRepository.findByUserAndMeeting(user, meeting)
+                                    .ifPresent(ar -> {
+                                        if (ar.getStatus() == AbsenceStatus.APPROVED) {
+                                            absenceRequestRepository.delete(ar);
+                                        }
+                                    });
+                        },
+                        () -> {
+                            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance record not found");
+                        }
+                );
+
+        return ResponseEntity.ok().build();
+    }
+    @PostMapping("/attendance/{username}/{meetingToken}")
+    @Operation(
+            summary = "Add attendance record",
+            description = "Manually create attendance record for a user and meeting",
+            tags = {"Admin"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "Attendance created successfully",
+                    content = @Content(
+                            schema = @Schema(implementation = AttendanceDto.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "userId": 5,
+                    "username": "john_doe",
+                    "timestamp": "2023-07-30T14:30:00",
+                    "status": "PRESENT"
+                }"""
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Attendance already exists",
+                    content = @Content(
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Attendance record already exists\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<AttendanceDto> addAttendance(
+            @Parameter(description = "Username to add attendance for", example = "john_doe")
+            @PathVariable String username,
+
+            @Parameter(description = "Meeting token from QR code", example = "550e8400-e29b")
+            @PathVariable String meetingToken) {
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        Meeting meeting = meetingRepository.findByToken(meetingToken)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meeting not found"));
+
+        // Check for existing attendance
+        if (attendanceRepository.existsByUserIdAndMeetingId(user.getId(), meeting.getId())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Attendance record already exists");
+        }
+
+        // Create new attendance record
+        Attendance attendance = new Attendance();
+        attendance.setUser(user);
+        attendance.setMeeting(meeting);
+        attendance.setTimestamp(LocalDateTime.now());
+        attendance.setStatus(AttendanceStatus.PRESENT);
+        Attendance savedAttendance = attendanceRepository.save(attendance);
+
+        // Clean up any approved absence requests
+        absenceRequestRepository.findByUserAndMeeting(user, meeting)
+                .ifPresent(ar -> {
+                    if (ar.getStatus() == AbsenceStatus.APPROVED) {
+                        absenceRequestRepository.delete(ar);
+                    }
+                });
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new AttendanceDto(
+                        savedAttendance.getUser().getId(),
+                        savedAttendance.getUser().getUsername(),
+                        savedAttendance.getTimestamp(),
+                        savedAttendance.getStatus().toString()
+                ));
     }
 }
