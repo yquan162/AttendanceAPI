@@ -21,5 +21,9 @@ public class AdminInitializer implements CommandLineRunner {
         if (!userDetailsService.userExists("admin")) {
             userDetailsService.saveUser("admin", "password", "ROLE_ADMIN");
         }
+        // Create immutable super admin
+        if (!userDetailsService.userExists("systemadministrator")) {
+            userDetailsService.saveUser("systemadministrator", "superpassword", "ROLE_SUPER_ADMIN");
+        }
     }
 }

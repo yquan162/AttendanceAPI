@@ -27,6 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -36,7 +37,7 @@ import java.util.stream.Collectors;
         name = "Admin",
         description = "User management operations (Admin only)"
 )
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
 public class AdminController {
 
     @Autowired
@@ -96,6 +97,7 @@ public class AdminController {
     @GetMapping("/users")
     public List<UserDto> getAllUsers() {
         return userRepository.findAll().stream()
+                .filter(user -> !user.getRole().equals("ROLE_SUPER_ADMIN")) // Optional filter
                 .map(user -> new UserDto(user.getId(), user.getUsername(), user.getRole()))
                 .collect(Collectors.toList());
     }
@@ -137,11 +139,16 @@ public class AdminController {
     @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping("/users/{id}")
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
-        if (userRepository.existsById(id)) {
-            userRepository.deleteById(id);
-            return ResponseEntity.ok().build();
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        if (user.getRole().equals("ROLE_SUPER_ADMIN")) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Cannot delete super admin"));
         }
-        return ResponseEntity.notFound().build();
+
+        userRepository.delete(user);
+        return ResponseEntity.ok().build();
     }
 
     @PutMapping("/users/{id}/role")
@@ -185,6 +192,13 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
+        User user1 = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Check if the user is a super admin
+        if (user1.getRole().equals("ROLE_SUPER_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify super admin role");
+        }
         String newRole = roleUpdateRequest.getNewRole();
         if (!List.of("USER", "ADMIN").contains(newRole)) {
             throw new ResponseStatusException(
@@ -362,6 +376,14 @@ public class AdminController {
             @PathVariable Long id,
             @Valid @RequestBody UsernameUpdateRequest request
     ) {
+
+        User user1 = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Check if the user is a super admin
+        if (user1.getRole().equals("ROLE_SUPER_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify super admin username");
+        }
         return userRepository.findById(id)
                 .map(user -> {
                     if (userRepository.existsByUsername(request.getNewUsername())) {
@@ -402,6 +424,13 @@ public class AdminController {
             @PathVariable Long id,
             @RequestBody @Valid PasswordResetRequest request
     ) {
+        User user1 = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Check if the user is a super admin
+        if (user1.getRole().equals("ROLE_SUPER_ADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify super admin account");
+        }
         return userRepository.findById(id)
                 .map(user -> {
                     user.setPassword(passwordEncoder.encode(request.getNewPassword()));
