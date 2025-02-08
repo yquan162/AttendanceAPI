@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
         description = "Toggle API endpoint options"
 )
 @RequestMapping("/api/admin/config")
-@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
 public class AdminConfigController {
 
     private final RegistrationConfig registrationConfig;

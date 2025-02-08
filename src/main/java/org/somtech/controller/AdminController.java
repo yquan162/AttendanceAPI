@@ -37,7 +37,7 @@ import java.util.stream.Collectors;
         name = "Admin",
         description = "User management operations (Admin only)"
 )
-@PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+@PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
 public class AdminController {
 
     @Autowired
@@ -97,7 +97,7 @@ public class AdminController {
     @GetMapping("/users")
     public List<UserDto> getAllUsers() {
         return userRepository.findAll().stream()
-                .filter(user -> !user.getRole().equals("ROLE_SUPER_ADMIN")) // Optional filter
+                .filter(user -> !user.getRole().equals("ROLE_SYSADMIN")) // Optional filter
                 .map(user -> new UserDto(user.getId(), user.getUsername(), user.getRole()))
                 .collect(Collectors.toList());
     }
@@ -142,9 +142,9 @@ public class AdminController {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        if (user.getRole().equals("ROLE_SUPER_ADMIN")) {
+        if (user.getRole().equals("ROLE_SYSADMIN")) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Cannot delete super admin"));
+                    .body(Map.of("error", "Cannot delete sysadmin user"));
         }
 
         userRepository.delete(user);
@@ -195,9 +195,9 @@ public class AdminController {
         User user1 = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        // Check if the user is a super admin
-        if (user1.getRole().equals("ROLE_SUPER_ADMIN")) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify super admin role");
+        // Check if the user is a sysadmin
+        if (user1.getRole().equals("ROLE_SYSADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin user");
         }
         String newRole = roleUpdateRequest.getNewRole();
         if (!List.of("USER", "ADMIN").contains(newRole)) {
@@ -380,9 +380,9 @@ public class AdminController {
         User user1 = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        // Check if the user is a super admin
-        if (user1.getRole().equals("ROLE_SUPER_ADMIN")) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify super admin username");
+        // Check if the user is a sysadmin
+        if (user1.getRole().equals("ROLE_SYSADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin user");
         }
         return userRepository.findById(id)
                 .map(user -> {
@@ -427,9 +427,9 @@ public class AdminController {
         User user1 = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        // Check if the user is a super admin
-        if (user1.getRole().equals("ROLE_SUPER_ADMIN")) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify super admin account");
+        // Check if the user is a sysadmin
+        if (user1.getRole().equals("ROLE_SYSADMIN")) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin account");
         }
         return userRepository.findById(id)
                 .map(user -> {

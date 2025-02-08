@@ -17,13 +17,13 @@ public class AdminInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
+        // Create immutable super admin
+        if (!userDetailsService.userExists("sysadmin")) {
+            userDetailsService.saveUser("sysadmin", "superpassword", "ROLE_SYSADMIN");
+        }
         // Create initial admin user if it doesn't exist.
         if (!userDetailsService.userExists("admin")) {
             userDetailsService.saveUser("admin", "password", "ROLE_ADMIN");
-        }
-        // Create immutable super admin
-        if (!userDetailsService.userExists("systemadministrator")) {
-            userDetailsService.saveUser("systemadministrator", "superpassword", "ROLE_SUPER_ADMIN");
         }
     }
 }
