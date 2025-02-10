@@ -69,6 +69,16 @@ public class AdminConfigController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<RegistrationConfigDto> updateRegistrationStatus(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "Registration config",
+                    required = true,
+                    content = @Content(
+                            schema = @Schema(implementation = RegistrationConfigDto.class),
+                            examples = @ExampleObject(
+                                    value = "{\"enabled\": true}"
+                            )
+                    )
+            )
             @RequestBody @Valid RegistrationConfigDto configDto
     ) {
         registrationConfig.setEnabled(configDto.isEnabled());

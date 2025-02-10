@@ -179,7 +179,7 @@ public class AuthController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Invalid credentials\"}"
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Invalid credentials\"}" // Matches actual message
                             )
                     )
             ),

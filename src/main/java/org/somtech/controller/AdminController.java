@@ -131,7 +131,7 @@ public class AdminController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"User not found\", \"message\": null}"
+                                    value = "{\"error\": \"User not found\", \"message\": \"User not found\"}" // Added message
                             )
                     )
             )
@@ -175,17 +175,16 @@ public class AdminController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid role specified\"}"
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid role. Valid values: USER, ADMIN\"}" // Fixed message
                             )
                     )
             ),
-            @ApiResponse(
-                    responseCode = "404",
+            @ApiResponse(responseCode = "404",
                     description = "User not found",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Not Found\", \"message\": \"User not found\"}"
+                                    value = "{\"error\": \"User not found\", \"message\": \"User not found\"}" // Added message
                             )
                     )
             )
@@ -455,7 +454,7 @@ public class AdminController {
                     description = "User/meeting not found or no attendance record",
                     content = @Content(
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Attendance record not found\"}"
+                                    value = "{\"error\": \"Not Found\", \"message\": \"User/Meeting not found or attendance record missing\"}"
                             )
                     )
             )

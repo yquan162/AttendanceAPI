@@ -1,10 +1,10 @@
 package org.somtech.exception;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -23,36 +23,38 @@ public class GlobalExceptionHandler {
             String error,
             String message,
             String path,
-            List<FieldError> errors
+            List<ValidationError> errors
     ) {
-        public record FieldError(String field, String message) {}
+        public record ValidationError(String field, String message) {}
     }
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatusException(
             ResponseStatusException ex, HttpServletRequest request) {
-        HttpStatusCode statusCode = ex.getStatusCode();
-        String reasonPhrase = (statusCode instanceof HttpStatus) ?
-                ((HttpStatus) statusCode).getReasonPhrase() :
-                "Unknown Status";
-        return ResponseEntity.status(statusCode)
+
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+
+        return ResponseEntity.status(status)
                 .body(new ErrorResponse(
                         Instant.now(),
-                        statusCode.value(),
-                        reasonPhrase,
+                        status.value(),
+                        status.getReasonPhrase(),
                         ex.getReason(),
                         request.getRequestURI(),
                         null
                 ));
     }
 
-
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidationException(
             MethodArgumentNotValidException ex, HttpServletRequest request) {
-        List<ErrorResponse.FieldError> fieldErrors = ex.getBindingResult().getFieldErrors()
+
+        List<ErrorResponse.ValidationError> validationErrors = ex.getBindingResult()
+                .getFieldErrors()
                 .stream()
-                .map(fe -> new ErrorResponse.FieldError(fe.getField(), fe.getDefaultMessage()))
+                .map(fe -> new ErrorResponse.ValidationError(
+                        fe.getField(),
+                        fe.getDefaultMessage()))
                 .collect(Collectors.toList());
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
@@ -62,18 +64,20 @@ public class GlobalExceptionHandler {
                         HttpStatus.BAD_REQUEST.getReasonPhrase(),
                         "Validation failed",
                         request.getRequestURI(),
-                        fieldErrors
+                        validationErrors
                 ));
     }
 
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDeniedException(
             HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        return ResponseEntity.status(status)
                 .body(new ErrorResponse(
                         Instant.now(),
-                        HttpStatus.FORBIDDEN.value(),
-                        HttpStatus.FORBIDDEN.getReasonPhrase(),
+                        status.value(),
+                        status.getReasonPhrase(),
                         "Insufficient privileges",
                         request.getRequestURI(),
                         null
@@ -83,12 +87,30 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ErrorResponse> handleAuthenticationException(
             HttpServletRequest request) {
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+
+        HttpStatus status = HttpStatus.UNAUTHORIZED;
+        return ResponseEntity.status(status)
                 .body(new ErrorResponse(
                         Instant.now(),
-                        HttpStatus.UNAUTHORIZED.value(),
-                        HttpStatus.UNAUTHORIZED.getReasonPhrase(),
+                        status.value(),
+                        status.getReasonPhrase(),
                         "Authentication required",
+                        request.getRequestURI(),
+                        null
+                ));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleGenericException(
+            Exception ex, HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        return ResponseEntity.status(status)
+                .body(new ErrorResponse(
+                        Instant.now(),
+                        status.value(),
+                        status.getReasonPhrase(),
+                        "Internal server error",
                         request.getRequestURI(),
                         null
                 ));

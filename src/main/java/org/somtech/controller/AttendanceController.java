@@ -65,18 +65,31 @@ public class AttendanceController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid/expired token",
+                    description = "Invalid/expired token or meeting inactive",
                     content = @Content(
                             mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid token\"}"
-                            )
+                            examples = {
+                                    @ExampleObject(name = "invalid_token", value = "{\"error\": \"Bad Request\", \"message\": \"Invalid token\"}"),
+                                    @ExampleObject(name = "inactive_meeting", value = "{\"error\": \"Bad Request\", \"message\": \"Meeting is not active\"}")
+                            }
                     )
             ),
             @ApiResponse(
                     responseCode = "401",
-                    description = "Unauthenticated access",
-                    content = @Content(mediaType = "application/json")
+                    description = "Authentication failure",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = """
+                    {
+                        "timestamp": "2024-02-23T14:30:45Z",
+                        "status": 401,
+                        "error": "Unauthorized",
+                        "message": "Full authentication required",
+                        "path": "/api/attendance/scan/abc123"
+                    }"""
+                            )
+                    )
             ),
             @ApiResponse(
                     responseCode = "429",
@@ -94,6 +107,9 @@ public class AttendanceController {
     public ResponseEntity<AttendanceResponse> scanQrCode(
             @PathVariable String token,
             @AuthenticationPrincipal UserDetails userDetails) {
+        if (userDetails == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Full authentication required");
+        }
 
         scanRateLimiter.acquire();
         boolean result = scanRateLimiter.tryAcquire(1, 50, TimeUnit.MILLISECONDS);

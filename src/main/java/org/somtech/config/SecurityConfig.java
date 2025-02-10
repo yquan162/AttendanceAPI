@@ -3,6 +3,7 @@ package org.somtech.config;
 //local
 import org.somtech.exception.CustomAccessDeniedHandler;
 import org.somtech.security.CustomUserDetailsService;
+import org.somtech.security.JsonAuthenticationEntryPoint;
 import org.somtech.security.JwtAuthFilter;
 import org.somtech.security.JwtService;
 //spring
@@ -17,6 +18,7 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.cors.CorsConfiguration;
@@ -25,6 +27,17 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
 
+
+/**
+ * Security configuration with:
+ * - JWT-based authentication
+ * - CORS restricted to http://localhost:3000
+ * - Rate limiting on sensitive endpoints
+ * - Role-based access control:
+ *   - SYSADMIN: Full access
+ *   - ADMIN: User management + meeting control
+ *   - USER: Basic attendance tracking
+ */
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
@@ -59,7 +72,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
                 .exceptionHandling(handling -> handling
-                        .authenticationEntryPoint(new HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED))
+                        .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(new CustomAccessDeniedHandler())
                 )
                 .authorizeHttpRequests(auth -> auth
@@ -88,6 +101,8 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
-
-
+    @Bean
+    public AuthenticationEntryPoint authenticationEntryPoint() {
+        return new JsonAuthenticationEntryPoint();
+    }
 }

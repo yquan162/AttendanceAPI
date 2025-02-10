@@ -109,12 +109,12 @@ public class UserController {
                     )
             ),
             @ApiResponse(
-                    responseCode = "429",
-                    description = "Too many requests",
+                    responseCode = "404",
+                    description = "Meeting not found",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Too Many Requests\", \"message\": null}"
+                                    value = "{\"error\": \"Not Found\", \"message\": \"Meeting not found\"}"
                             )
                     )
             )
