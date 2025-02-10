@@ -50,8 +50,8 @@ public class User {
     public void setRole(String role) {
         this.role = role;
     }
-    public boolean isSuperAdmin() {
-        return "ROLE_SUPER_ADMIN".equals(this.role);
+    public boolean isSysAdmin() {
+        return "ROLE_SYSADMIN".equals(this.role);
     }
 }
 
