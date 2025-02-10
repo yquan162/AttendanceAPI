@@ -1,6 +1,10 @@
-package org.somtech.model;
+package org.somtech.model.request;
 
 import jakarta.persistence.*;
+import org.somtech.model.AbsenceStatus;
+import org.somtech.model.Meeting;
+import org.somtech.model.User;
+
 import java.time.LocalDateTime;
 
 @Entity

@@ -15,6 +15,12 @@ import org.apache.commons.logging.LogFactory;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
 import org.somtech.model.*;
+import org.somtech.model.request.AuthRequest;
+import org.somtech.model.request.RegisterRequest;
+import org.somtech.model.request.TotpPasswordResetRequest;
+import org.somtech.model.request.TotpVerificationRequest;
+import org.somtech.model.response.AuthResponse;
+import org.somtech.model.response.TotpSetupResponse;
 import org.somtech.repository.UserRepository;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JwtService;
@@ -34,8 +40,6 @@ import org.apache.commons.logging.Log;
 
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-
-import static io.jsonwebtoken.Claims.ISSUER;
 
 @RestController
 @RequestMapping("/api/auth")

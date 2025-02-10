@@ -1,6 +1,6 @@
 package org.somtech.dto;
 
-import org.somtech.model.AbsenceRequest;
+import org.somtech.model.request.AbsenceRequest;
 import java.time.LocalDateTime;
 
 public class AbsenceRequestDto {

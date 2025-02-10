@@ -1,4 +1,4 @@
-package org.somtech.model;
+package org.somtech.model.response;
 
 public class MeetingResponse {
     private Long meetingId;

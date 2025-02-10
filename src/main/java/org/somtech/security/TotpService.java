@@ -12,7 +12,7 @@ import java.security.SecureRandom;
 public class TotpService {
     private static final int CODE_DIGITS = 6;
     private static final int TIME_STEP_SECONDS = 30;
-    private static final String ISSUER = "AttendanceSystem";
+    private static final String ISSUER = "SOMTECH";
 
     private final GoogleAuthenticatorConfig config = new GoogleAuthenticatorConfig.GoogleAuthenticatorConfigBuilder()
             .setCodeDigits(CODE_DIGITS)

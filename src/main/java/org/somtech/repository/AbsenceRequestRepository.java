@@ -1,6 +1,6 @@
 package org.somtech.repository;
 
-import org.somtech.model.AbsenceRequest;
+import org.somtech.model.request.AbsenceRequest;
 import org.somtech.model.AbsenceStatus;
 import org.somtech.model.Meeting;
 import org.somtech.model.User;

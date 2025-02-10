@@ -1,4 +1,4 @@
-package org.somtech.model;
+package org.somtech.model.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;

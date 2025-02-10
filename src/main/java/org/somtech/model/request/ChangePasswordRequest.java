@@ -1,16 +1,16 @@
-package org.somtech.model;
+package org.somtech.model.request;
 
 import jakarta.validation.constraints.NotBlank;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-public class ChangeUsernameRequest {
+public class ChangePasswordRequest {
     @Schema(description = "Current password", example = "oldPassword123")
     @NotBlank
     private String currentPassword;
 
-    @Schema(description = "New username", example = "new_user")
+    @Schema(description = "New password", example = "newSecurePassword456")
     @NotBlank
-    private String newUsername;
+    private String newPassword;
 
     @Schema(description = "TOTP code", example = "123456")
     @NotBlank
@@ -19,8 +19,8 @@ public class ChangeUsernameRequest {
     // Getters and Setters
     public String getCurrentPassword() { return currentPassword; }
     public void setCurrentPassword(String currentPassword) { this.currentPassword = currentPassword; }
-    public String getNewUsername() { return newUsername; }
-    public void setNewUsername(String newUsername) { this.newUsername = newUsername; }
+    public String getNewPassword() { return newPassword; }
+    public void setNewPassword(String newPassword) { this.newPassword = newPassword; }
     public String getTotpCode() { return totpCode; }
     public void setTotpCode(String totpCode) { this.totpCode = totpCode; }
 }
