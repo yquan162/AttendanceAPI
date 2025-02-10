@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import com.google.common.util.concurrent.RateLimiter;
+import org.apache.commons.logging.LogFactory;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
 import org.somtech.model.AuthRequest;
@@ -25,6 +26,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+import org.apache.commons.logging.Log;
 
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -36,6 +38,7 @@ import java.util.concurrent.TimeUnit;
         description = "User registration and JWT token generation"
 )
 public class AuthController {
+    private final Log logger = LogFactory.getLog(AuthController.class);
 
     @Autowired
     private AuthenticationManager authenticationManager;
@@ -210,6 +213,7 @@ public class AuthController {
                 );
                 return new AuthResponse(jwtService.generateToken(request.getUsername()));
             } catch (BadCredentialsException e) {
+                logger.warn(String.format("Failed login attempt for user: %s", request.getUsername()));
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
             }
         }
