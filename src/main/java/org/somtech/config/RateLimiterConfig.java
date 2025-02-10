@@ -4,6 +4,8 @@ import com.google.common.util.concurrent.RateLimiter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.concurrent.TimeUnit;
+
 @Configuration
 public class RateLimiterConfig {
     @Bean(name = "loginRateLimiter")
@@ -24,5 +26,10 @@ public class RateLimiterConfig {
     @Bean(name = "absenceRequestRateLimiter")
     public RateLimiter absenceRequestRateLimiter() {
         return RateLimiter.create(3); // 3 permits/second
+    }
+
+    @Bean(name = "passwordResetRequestRateLimiter")
+    public RateLimiter passwordResetRateLimiter() {
+        return RateLimiter.create(1.0, 1, TimeUnit.SECONDS); // 1 permit/second
     }
 }

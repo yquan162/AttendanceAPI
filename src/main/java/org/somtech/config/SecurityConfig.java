@@ -87,6 +87,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/admin/users/**").hasAnyRole("ADMIN", "SYSADMIN")
                         .requestMatchers("/api/admin/config/**").hasAnyRole("ADMIN", "SYSADMIN")
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SYSADMIN")
+                        .requestMatchers(
+                                "/api/auth/totp/setup",
+                                "/api/auth/totp/verify"
+                        ).authenticated()
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

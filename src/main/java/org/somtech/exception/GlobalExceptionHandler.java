@@ -27,12 +27,23 @@ public class GlobalExceptionHandler {
     ) {
         public record ValidationError(String field, String message) {}
     }
-
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatusException(
             ResponseStatusException ex, HttpServletRequest request) {
 
         HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+
+        if (ex.getReason() != null && ex.getReason().contains("TOTP")) {
+            return ResponseEntity.status(ex.getStatusCode())
+                    .body(new ErrorResponse(
+                            Instant.now(),
+                            ex.getStatusCode().value(),
+                            "TOTP Validation Failed",
+                            ex.getReason(),
+                            request.getRequestURI(),
+                            null
+                    ));
+        }
 
         return ResponseEntity.status(status)
                 .body(new ErrorResponse(

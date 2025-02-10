@@ -10,11 +10,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.somtech.dto.AbsenceRequestDto;
 import org.somtech.dto.AbsenceRequestSubmissionDto;
 import org.somtech.dto.UserProfileDto;
 import org.somtech.dto.AttendanceHistoryDto;
-import org.somtech.dto.MeetingDto;
+import org.somtech.model.ChangeUsernameRequest;
+import org.somtech.model.ChangePasswordRequest;
+import org.somtech.security.TotpService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.somtech.dto.UnattendedMeetingDto;
 import org.somtech.model.*;
 import org.somtech.repository.AbsenceRequestRepository;
@@ -52,6 +57,12 @@ public class UserController {
 
     @Autowired
     private MeetingRepository meetingRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private TotpService totpService;
 
     @Autowired
     @Qualifier("absenceRequestRateLimiter")
@@ -227,7 +238,8 @@ public class UserController {
                 user.getRole(),
                 attendanceHistory,
                 totalPoints,
-                absenceRequestDtos
+                absenceRequestDtos,
+                user.isTotpEnabled() // Added TOTP status
         );
     }
 
@@ -270,5 +282,150 @@ public class UserController {
             case TEAM_GENERAL: return 1;
             default: return 0;
         }
+    }
+    @PutMapping("/me/username")
+    @Operation(
+            summary = "Change username",
+            description = "Change the current user's username. Requires TOTP code and current password.",
+            tags = {"User"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Username updated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = "{}")
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid TOTP code or TOTP not enabled",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"TOTP is not enabled\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Invalid current password",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Current password is incorrect\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Username already exists",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Conflict\", \"message\": \"Username already exists\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> changeUsername(
+            @RequestBody @Valid ChangeUsernameRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Check if TOTP is enabled
+        if (user.getTotpSecret() == null || !user.isTotpEnabled()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TOTP is not enabled for this account");
+        }
+
+        // Validate TOTP code
+        if (!totpService.validateCode(user.getTotpSecret(), request.getTotpCode())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid TOTP code");
+        }
+
+        // Verify current password
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+        }
+
+        // Check if new username is available
+        if (userRepository.existsByUsername(request.getNewUsername())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
+        }
+
+        // Update username
+        user.setUsername(request.getNewUsername());
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
+    }
+    @PutMapping("/me/password")
+    @Operation(
+            summary = "Change password",
+            description = "Change the current user's password. Requires TOTP code and current password.",
+            tags = {"User"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Password updated successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(value = "{}")
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid TOTP code or TOTP not enabled",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"TOTP is not enabled\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Invalid current password",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Current password is incorrect\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> changePassword(
+            @RequestBody @Valid ChangePasswordRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Check if TOTP is enabled
+        if (user.getTotpSecret() == null || !user.isTotpEnabled()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TOTP is not enabled for this account");
+        }
+
+        // Validate TOTP code
+        if (!totpService.validateCode(user.getTotpSecret(), request.getTotpCode())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid TOTP code");
+        }
+
+        // Verify current password
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Current password is incorrect");
+        }
+
+        // Update password
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
     }
 }

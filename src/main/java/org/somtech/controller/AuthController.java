@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -13,23 +14,28 @@ import com.google.common.util.concurrent.RateLimiter;
 import org.apache.commons.logging.LogFactory;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
-import org.somtech.model.AuthRequest;
-import org.somtech.model.AuthResponse;
-import org.somtech.model.RegisterRequest;
-import org.somtech.model.User;
+import org.somtech.model.*;
+import org.somtech.repository.UserRepository;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JwtService;
+import org.somtech.security.PasswordResetService;
+import org.somtech.security.TotpService;
+import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.apache.commons.logging.Log;
 
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+
+import static io.jsonwebtoken.Claims.ISSUER;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -52,19 +58,33 @@ public class AuthController {
     @Autowired
     private final RegistrationConfig registrationConfig;
 
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private TotpService totpService;
+
     private final RateLimiter loginRateLimiter;
 
     private final RateLimiter registrationRateLimiter;
+
+    private final RateLimiter passwordResetRateLimiter;
+
+    private final PasswordResetService passwordResetService;
 
     @Autowired
     public AuthController(
             RegistrationConfig registrationConfig,
             @Qualifier("loginRateLimiter") RateLimiter loginRateLimiter,
-            @Qualifier("registrationRateLimiter") RateLimiter registrationRateLimiter
+            @Qualifier("registrationRateLimiter") RateLimiter registrationRateLimiter,
+            @Qualifier("passwordResetRequestRateLimiter") RateLimiter passwordResetRateLimiter,
+            PasswordResetService passwordResetService
     ){
         this.registrationConfig = registrationConfig;
         this.loginRateLimiter = loginRateLimiter;
         this.registrationRateLimiter = registrationRateLimiter;
+        this.passwordResetRateLimiter = passwordResetRateLimiter;
+        this.passwordResetService = passwordResetService;
     };
 
     // Register Endpoint
@@ -217,4 +237,77 @@ public class AuthController {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
             }
         }
+    @PostMapping("/totp/setup")
+    @Operation(summary = "Initiate TOTP setup")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<TotpSetupResponse> setupTotp(@AuthenticationPrincipal UserDetails userDetails) {
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        String secret = totpService.generateNewSecret();
+        user.setTotpSecret(secret);
+        userRepository.save(user);
+
+        String otpAuthUri = totpService.generateOtpAuthUri(secret, user.getUsername());
+
+        try {
+            // Generate QR code from the OTPAuth URI directly
+            String qrCodeImage = QrCodeGenerator.generateQRCodeImage(
+                    otpAuthUri,  // Use the OTPAuth URI here
+                    200,
+                    200
+            );
+
+            return ResponseEntity.ok(new TotpSetupResponse(
+                    secret,
+                    qrCodeImage,
+                    otpAuthUri  // Return the OTPAuth URI for manual entry
+            ));
+        } catch (Exception e) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Failed to generate QR code: " + e.getMessage()
+            );
+        }
     }
+
+    @PostMapping("/totp/verify")
+    @Operation(summary = "Verify TOTP setup")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> verifyTotp(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @Valid @RequestBody TotpVerificationRequest request) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        if (user.getTotpSecret() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "TOTP not initialized");
+        }
+
+        if (totpService.validateCode(user.getTotpSecret(), request.code())) {
+            user.setTotpEnabled(true);
+            userRepository.save(user);
+            return ResponseEntity.ok().build();
+        }
+
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid TOTP code");
+    }
+    @PostMapping("/password-reset")
+    @Operation(summary = "Reset password with TOTP")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Password reset successful"),
+            @ApiResponse(responseCode = "400", description = "Invalid TOTP code"),
+            @ApiResponse(responseCode = "429", description = "Too many attempts")
+    })
+    public ResponseEntity<?> resetPasswordWithTotp(
+            @Valid @RequestBody TotpPasswordResetRequest request
+    ) {
+        passwordResetService.resetPasswordWithTotp(
+                request.getUsername(),
+                request.getTotpCode(),
+                request.getNewPassword()
+        );
+        return ResponseEntity.ok().build();
+    }
+}

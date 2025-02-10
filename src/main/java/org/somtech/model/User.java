@@ -3,7 +3,7 @@ package org.somtech.model;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "Users")
+@Table(name = "users")
 public class User {
 
     @Id
@@ -50,8 +50,32 @@ public class User {
     public void setRole(String role) {
         this.role = role;
     }
+
     public boolean isSysAdmin() {
         return "ROLE_SYSADMIN".equals(this.role);
+    }
+
+    @Column(name = "totp_secret")
+    private String totpSecret;
+
+    @Column(name = "totp_enabled")
+    private boolean totpEnabled = false;
+
+    // Add these getters and setters
+    public String getTotpSecret() {
+        return totpSecret;
+    }
+
+    public void setTotpSecret(String totpSecret) {
+        this.totpSecret = totpSecret;
+    }
+
+    public boolean isTotpEnabled() {
+        return totpEnabled;
+    }
+
+    public void setTotpEnabled(boolean totpEnabled) {
+        this.totpEnabled = totpEnabled;
     }
 }
 

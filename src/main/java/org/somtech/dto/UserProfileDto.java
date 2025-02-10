@@ -9,19 +9,21 @@ public class UserProfileDto {
     private List<AttendanceHistoryDto> attendanceHistory;
     private List<AbsenceRequestDto> absenceRequests;
     private int totalPoints;
+    private boolean totpEnabled;
 
     public UserProfileDto() {
     }
 
     public UserProfileDto(Long id, String username, String role,
                           List<AttendanceHistoryDto> attendanceHistory, int totalPoints,
-                          List<AbsenceRequestDto> absenceRequests) {
+                          List<AbsenceRequestDto> absenceRequests, boolean totpEnabled) {
         this.id = id;
         this.username = username;
         this.role = role;
         this.attendanceHistory = attendanceHistory;
         this.totalPoints = totalPoints;
         this.absenceRequests = absenceRequests;
+        this.totpEnabled = totpEnabled;
     }
 
 
@@ -42,4 +44,6 @@ public class UserProfileDto {
     public void setAbsenceRequests(List<AbsenceRequestDto> absenceRequests) {
         this.absenceRequests = absenceRequests;
     }
+    public boolean isTotpEnabled() { return totpEnabled; }
+    public void setTotpEnabled(boolean totpEnabled) { this.totpEnabled = totpEnabled; }
 }

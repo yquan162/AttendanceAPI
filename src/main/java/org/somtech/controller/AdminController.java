@@ -638,7 +638,8 @@ public class AdminController {
                 user.getRole(),
                 history,
                 totalPoints,
-                absenceRequests.stream().map(AbsenceRequestDto::new).collect(Collectors.toList())
+                absenceRequests.stream().map(AbsenceRequestDto::new).collect(Collectors.toList()),
+                user.isTotpEnabled() // Added TOTP status
         );
     }
     private int calculatePoints(MeetingType type) {

@@ -13,7 +13,7 @@ import javax.crypto.SecretKey;
 
 @Service
 public class JwtService {
-    private static final String SECRET_KEY = "9833b6a1242171bfac376500c20ab9f01705b45a1f474db17b58c319125c9d82da8aee3cebaab74741f11722f8c2d49b4007d59872e5f982768c75cef89ebf3c";
+    private static final String SECRET_KEY = "9833b6a1242171bfac376500c20cb9f01705b45a1f474db17b58c319125c9e97da8aee3cebaab74741f11722f8c2d49b4007d59872e5f982768c75cef89ebf3c";
     private static final long EXPIRATION_TIME = 4 * 1000 * 60 * 60; // 4 hours
 
     private final Key key;

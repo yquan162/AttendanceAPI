@@ -16,14 +16,17 @@ A robust Spring Boot-based backend system for managing user attendance records, 
 - [📞 Contact](#-contact)
 
 ## 🛠 Technologies Used
-- **Core Framework**: Spring Boot 3.4.2
-- **Database**: H2 (In-memory/File-based)
-- **Security**: JWT Authentication/Authorization
-- **API Docs**: OpenAPI 3 + Swagger UI
-- **QR Generation**: ZXing 3.5.0
-- **Rate Limiting**: Google Guava 33.4.0
-- **Validation**: Bean Validation 3.0
-- **Build Tool**: Gradle 8.4
+## 🌟 System Features
+- JWT-based authentication system
+- **TOTP two-factor authentication**
+- Role-based access control (USER/ADMIN/SYSADMIN)
+- QR code generation for meeting attendance
+- Rate limiting on sensitive endpoints
+- Comprehensive attendance tracking
+- Absence request management
+- Real-time meeting management
+- Detailed API documentation
+- H2 database console access
 
 ## 🌟 System Features
 - JWT-based authentication system
@@ -123,7 +126,6 @@ Content-Type: application/json
   "password": "SecurePass123!"
 }
 ```
-
 #### Record Attendance
 
 ```http
@@ -132,14 +134,50 @@ Authorization: Bearer <JWT_TOKEN>
 ```
 
 ## 🔐 Authentication Flow
+Enhanced Security Note:
 
+TOTP two-factor authentication is optional but recommended for sensitive operations
+
+Password reset requires TOTP verification if enabled
+
+Admin operations always require JWT + appropriate role
 ```mermaid
 sequenceDiagram
-    Frontend->>Backend: POST /api/auth/login
-    Backend-->>Frontend: JWT Token
-    Frontend->>Backend: Subsequent requests with JWT
-    Backend->>Backend: Validate token
-    Backend-->>Frontend: Protected resources
+    participant Frontend
+    participant Backend
+    participant RateLimiter
+    participant JWT_Service
+    participant TOTP_Service
+    
+    Frontend->>Backend: POST /api/auth/login (credentials)
+    activate Backend
+        Backend->>RateLimiter: Check login rate limit (5/s)
+        alt within limit
+            Backend->>JWT_Service: Authenticate credentials
+            JWT_Service-->>Backend: Username validation
+            Backend->>Backend: Generate JWT
+            Backend-->>Frontend: 200 OK (JWT token)
+        else rate exceeded
+            Backend-->>Frontend: 429 Too Many Requests
+        end
+    deactivate Backend
+    
+    Frontend->>Backend: Subsequent request (with JWT)
+    activate Backend
+        Backend->>JWT_Service: Validate token
+        alt protected endpoint
+            JWT_Service-->>Backend: Valid user context
+            opt TOTP-required action
+                Frontend->>Backend: TOTP code
+                Backend->>TOTP_Service: Validate code
+                TOTP_Service-->>Backend: Validation result
+            end
+            Backend->>Backend: Process request
+            Backend-->>Frontend: 200 OK (resource)
+        else invalid token
+            Backend-->>Frontend: 401 Unauthorized
+        end
+    deactivate Backend
 ```
 
 **Security Headers**
@@ -148,6 +186,96 @@ sequenceDiagram
 Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 X-Requested-With: XMLHttpRequest
 ```
+#### Authentication & Account Management
+
+```http
+POST /api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "password"
+}
+
+```
+
+#### TOTP Management
+
+```http
+POST /api/auth/totp/setup
+Authorization: Bearer <JWT_TOKEN>
+
+Response:
+{
+  "secret": "JBSWY3DPEHPK3PXP",
+  "qrCodeImage": "base64...",
+  "otpAuthUri": "otpauth://..."
+}
+
+POST /api/auth/totp/verify
+Authorization: Bearer <JWT_TOKEN>
+Content-Type: application/json
+
+{
+  "code": "123456"
+}
+
+```
+
+#### User Profile (Includes TOTP Status)
+
+```http
+GET /api/users/me
+Authorization: Bearer <JWT_TOKEN>
+
+Response:
+{
+  "id": 1,
+  "username": "johndoe",
+  "role": "ROLE_USER",
+  "attendanceHistory": [...],
+  "totalPoints": 15,
+  "absenceRequests": [...],
+  "totpEnabled": true
+}
+
+```
+
+
+
+
+#### API Test Examples
+
+```http
+Successful TOTP Setup:
+
+curl -X POST "http://localhost:8080/api/auth/totp/setup" \
+  -H "Authorization: Bearer eyJhbGci..."
+ ```
+
+
+
+#### User Profile with TOTP Status
+
+```http
+{
+  "id": 5,
+  "username": "john_doe",
+  "role": "ROLE_USER",
+  "attendanceHistory": [
+    {
+      "timestamp": "2023-07-20T14:30:00",
+      "meetingType": "GENERAL",
+      "points": 2,
+      "status": "PRESENT"
+    }
+  ],
+  "totalPoints": 15,
+  "absenceRequests": [],
+  "totpEnabled": true
+}
+```
+
 
 ## ⚙️ Rate Limiting
 
