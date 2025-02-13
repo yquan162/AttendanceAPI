@@ -17,11 +17,16 @@ import org.somtech.model.request.AbsenceRequest;
 import org.somtech.model.request.PasswordResetRequest;
 import org.somtech.model.request.RoleUpdateRequest;
 import org.somtech.model.request.UsernameUpdateRequest;
+import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.AbsenceRequestRepository;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -74,7 +79,12 @@ public class AdminController {
 
     @Operation(
             summary = "List all users",
-            description = "Retrieve paginated list of all system users"
+            description = "Retrieve paginated list of all system users",
+            parameters = {
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Items per page", example = "10"),
+                    @Parameter(name = "sort", description = "Sort field,direction", example = "username,asc")
+            }
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Users retrieved"),
@@ -99,11 +109,23 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
-    public List<UserDto> getAllUsers() {
-        return userRepository.findAll().stream()
-                .filter(user -> !user.getRole().equals("ROLE_SYSADMIN")) // Optional filter
+    public ResponseEntity<PaginatedResponse<UserDto>> getAllUsers(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "username,asc") String sort) {
+
+        String[] sortParams = sort.split(",");
+        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
+
+        Page<User> usersPage = userRepository.findAll(pageable);
+
+        List<UserDto> content = usersPage.getContent()
+                .stream()
                 .map(user -> new UserDto(user.getId(), user.getUsername(), user.getRole()))
-                .collect(Collectors.toList());
+                .toList();
+
+        return ResponseEntity.ok(new PaginatedResponse<>(usersPage, content, null));
     }
 
     @Operation(
@@ -226,7 +248,11 @@ public class AdminController {
     @Operation(
             summary = "List pending absence requests",
             description = "Retrieve unprocessed absence requests",
-            tags = {"Admin"}
+            tags = {"Admin"},
+            parameters = {
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Items per page", example = "10")
+            }
     )
     @ApiResponses({
             @ApiResponse(
@@ -239,10 +265,19 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public List<AbsenceRequestDto> getPendingAbsenceRequests() {
-        return absenceRequestRepository.findByStatus(AbsenceStatus.PENDING).stream()
+    public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getPendingAbsenceRequests(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        Pageable pageable = PageRequest.of(page, size);
+        Page<AbsenceRequest> requestsPage = absenceRequestRepository.findByStatus(AbsenceStatus.PENDING, pageable);
+
+        List<AbsenceRequestDto> content = requestsPage.getContent()
+                .stream()
                 .map(AbsenceRequestDto::new)
-                .collect(Collectors.toList());
+                .toList();
+
+        return ResponseEntity.ok(new PaginatedResponse<>(requestsPage, content, null));
     }
 
     @PutMapping("/absences/{id}")
@@ -334,7 +369,12 @@ public class AdminController {
     @Operation(
             summary = "List all absence requests",
             description = "Retrieve complete history of absence requests",
-            tags = {"Admin"}
+            tags = {"Admin"},
+            parameters = {
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Items per page", example = "10"),
+                    @Parameter(name = "sort", description = "Sort field,direction", example = "createdAt,desc")
+            }
     )
     @ApiResponses({
             @ApiResponse(
@@ -347,10 +387,27 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public List<AbsenceRequestDto> getAllAbsenceRequests() {
-        return absenceRequestRepository.findAll().stream()
+    public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getAllAbsenceRequests(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort) {
+
+        // Parse sorting parameters
+        String[] sortParams = sort.split(",");
+        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
+
+        // Get paginated results
+        Page<AbsenceRequest> absencePage = absenceRequestRepository.findAll(pageable);
+
+        // Convert to DTOs
+        List<AbsenceRequestDto> content = absencePage.getContent()
+                .stream()
                 .map(AbsenceRequestDto::new)
                 .collect(Collectors.toList());
+
+        // Return paginated response
+        return ResponseEntity.ok(new PaginatedResponse<>(absencePage, content, null));
     }
 
     @PutMapping("/users/{id}/username")
@@ -619,39 +676,28 @@ public class AdminController {
         return ResponseEntity.ok(buildUserProfileDto(user, attendances, absenceRequests));
     }
 
-    private UserProfileDto buildUserProfileDto(User user, List<Attendance> attendances,
+    private UserProfileDto buildUserProfileDto(User user,
+                                               List<Attendance> attendances,
                                                List<AbsenceRequest> absenceRequests) {
-        List<AttendanceHistoryDto> history = attendances.stream()
-                .map(att -> new AttendanceHistoryDto(
-                        att.getTimestamp(),
-                        att.getMeeting().getMeetingType().toString(),
-                        att.getMeeting().getName(),
-                        att.getMeeting().getSubteam(),
-                        att.getMeeting().getId(),
-                        att.getMeeting().getToken(),
-                        calculatePoints(att.getMeeting().getMeetingType()),
-                        att.getStatus().name()
-                ))
-                .collect(Collectors.toList());
 
-        int totalPoints = history.stream().mapToInt(AttendanceHistoryDto::getPoints).sum();
+        // Calculate total points from PRESENT attendances
+        int totalPoints = attendances.stream()
+                .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
+                .mapToInt(att -> att.getMeeting().getPoints())
+                .sum();
+
+        // Count pending absence requests
+        long pendingAbsences = absenceRequests.stream()
+                .filter(ar -> ar.getStatus() == AbsenceStatus.PENDING)
+                .count();
 
         return new UserProfileDto(
                 user.getId(),
                 user.getUsername(),
                 user.getRole(),
-                history,
                 totalPoints,
-                absenceRequests.stream().map(AbsenceRequestDto::new).collect(Collectors.toList()),
-                user.isTotpEnabled() // Added TOTP status
+                (int) pendingAbsences,
+                user.isTotpEnabled()
         );
-    }
-    private int calculatePoints(MeetingType type) {
-        switch (type) {
-            case GENERAL: return 2;
-            case SUBTEAM:
-            case TEAM_GENERAL: return 1;
-            default: return 0;
-        }
     }
 }

@@ -4,7 +4,12 @@ import org.somtech.model.request.AbsenceRequest;
 import org.somtech.model.AbsenceStatus;
 import org.somtech.model.Meeting;
 import org.somtech.model.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -14,4 +19,10 @@ public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, 
     List<AbsenceRequest> findByMeeting(Meeting meeting);
     boolean existsByUserAndMeeting(User user, Meeting meeting);
     Optional<AbsenceRequest> findByUserAndMeeting(User user, Meeting meeting);
+    Page<AbsenceRequest> findByStatus(AbsenceStatus status, Pageable pageable);
+    Page<AbsenceRequest> findByUser(User user, Pageable pageable);
+    @Query("SELECT COUNT(ar) FROM AbsenceRequest ar " +
+            "WHERE ar.user = :user AND ar.status = :status")
+    long countByUserAndStatus(@Param("user") User user,
+                              @Param("status") AbsenceStatus status);
 }

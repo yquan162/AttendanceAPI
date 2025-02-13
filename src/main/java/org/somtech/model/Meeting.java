@@ -26,6 +26,15 @@ public class Meeting {
 
     private String name;
 
+    @Column(nullable = true)
+    private String customTypeName;
+
+    @Column(nullable = true)
+    private String customCategory;
+
+    @Column(nullable = false)
+    private int points;
+
     // Getters and setters
 
     public Long getId() {
@@ -75,4 +84,16 @@ public class Meeting {
     public String getName() { return name; }
 
     public void setName(String name) { this.name = name; }
+
+    public String getCustomTypeName() { return customTypeName; }
+
+    public void setCustomTypeName(String customTypeName) { this.customTypeName = customTypeName; }
+
+    public String getCustomCategory() { return customCategory; }
+
+    public void setCustomCategory(String customCategory) { this.customCategory = customCategory; }
+
+    public int getPoints() { return points; }
+
+    public void setPoints(int points) { this.points = points; }
 }

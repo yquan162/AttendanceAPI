@@ -2,6 +2,8 @@ package org.somtech.repository;
 
 import org.somtech.model.Meeting;
 import org.somtech.model.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,4 +19,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     @Query("SELECT m FROM Meeting m WHERE NOT EXISTS " +
             "(SELECT a FROM Attendance a WHERE a.meeting = m AND a.user = :user)")
     List<Meeting> findMeetingsNotAttendedByUser(@Param("user") User user);
+    @Query("SELECT m FROM Meeting m WHERE NOT EXISTS (SELECT a FROM Attendance a WHERE a.meeting = m AND a.user = :user)")
+    Page<Meeting> findMeetingsNotAttendedByUser(@Param("user") User user, Pageable pageable);
 }

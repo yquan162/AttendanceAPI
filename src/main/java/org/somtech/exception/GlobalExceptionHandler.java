@@ -1,5 +1,6 @@
 package org.somtech.exception;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -15,17 +16,45 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @ControllerAdvice
+@Schema(
+        name = "ErrorResponse",
+        description = "Standard error response format"
+)
 public class GlobalExceptionHandler {
 
     public record ErrorResponse(
+            @Schema(
+                    description = "Timestamp of error occurrence",
+                    example = "2024-02-25T14:40:00Z"
+            )
             Instant timestamp,
+            @Schema(
+                    description = "HTTP status code",
+                    example = "400"
+            )
             int status,
+            @Schema(
+                    description = "HTTP status description",
+                    example = "Bad Request"
+            )
             String error,
+            @Schema(
+                    description = "Detailed error message",
+                    example = "Validation failed on request"
+            )
             String message,
+            @Schema(
+                    description = "Request path",
+                    example = "/api/auth/login"
+            )
             String path,
+            @Schema(
+                    description = "Validation errors (only present if 400 status)",
+                    implementation = ValidationError.class
+            )
             List<ValidationError> errors
     ) {
-        public record ValidationError(String field, String message) {}
+        public record ValidationError(@Schema(example = "email")String field,  @Schema(example = "Must be a valid email address")String message) {}
     }
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponse> handleResponseStatusException(

@@ -3,8 +3,11 @@ package org.somtech.repository;
 import org.somtech.model.Attendance;
 import org.somtech.model.Meeting;
 import org.somtech.model.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Optional;
@@ -21,4 +24,10 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     Optional<Attendance> findByUserAndMeeting(User user, Meeting meeting);
     boolean existsByUserIdAndMeetingId(Long userId, Long meetingId);
+    Page<Attendance> findByMeetingId(Long meetingId, Pageable pageable);
+    Page<Attendance> findByUserId(Long userId, Pageable pageable);
+    @Query("SELECT a FROM Attendance a " +
+            "JOIN FETCH a.meeting " +
+            "WHERE a.user = :user")
+    Page<Attendance> findByUserWithMeeting(@Param("user") User user, Pageable pageable);
 }

@@ -1,11 +1,34 @@
 package org.somtech.dto;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.LocalDateTime;
 
 public class AttendanceDto {
+    @Schema(
+            description = "User ID associated with attendance",
+            example = "456",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     private Long userId;
+    @Schema(
+            description = "Username who attended",
+            example = "jane.smith",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     private String username;
+    @Schema(
+            description = "Timestamp of attendance recording",
+            example = "2024-02-25T14:30:00",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     private LocalDateTime timestamp;
+    @Schema(
+            description = "Attendance status",
+            example = "PRESENT",
+            accessMode = Schema.AccessMode.READ_ONLY,
+            allowableValues = {"PRESENT", "EXCUSED"}
+    )
     private String status;  // Added status field
 
     // Default constructor (required for JPA/JSON serialization)

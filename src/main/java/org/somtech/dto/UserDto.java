@@ -5,16 +5,27 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @Schema(description = "User data transfer object")
 public class UserDto {
 
-    @Schema(description = "Unique user ID", example = "1")
+    @Schema(
+            description = "Unique user ID",
+            example = "123",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     private Long id;
 
-    @Schema(description = "Username", example = "john_doe")
+    @Schema(
+            description = "Unique username",
+            example = "john.doe",
+            minLength = 4,
+            maxLength = 20,
+            pattern = "^[a-zA-Z0-9_\\-.]{4,20}$"
+    )
     private String username;
 
     @Schema(
-            description = "User role",
-            example = "ROLE_USER",
-            allowableValues = {"ROLE_USER", "ROLE_ADMIN"}
+            description = "User role in the system",
+            example = "ROLE_ADMIN",
+            allowableValues = {"ROLE_USER", "ROLE_ADMIN", "ROLE_SYSADMIN"},
+            accessMode = Schema.AccessMode.READ_ONLY
     )
     private String role;
 

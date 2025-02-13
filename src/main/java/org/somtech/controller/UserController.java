@@ -2,6 +2,7 @@ package org.somtech.controller;
 
 import com.google.common.util.concurrent.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -18,7 +19,12 @@ import org.somtech.dto.AttendanceHistoryDto;
 import org.somtech.model.request.ChangeUsernameRequest;
 import org.somtech.model.request.ChangePasswordRequest;
 import org.somtech.model.request.AbsenceRequest;
+import org.somtech.model.response.PaginatedResponse;
 import org.somtech.security.TotpService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.somtech.dto.UnattendedMeetingDto;
@@ -206,49 +212,28 @@ public class UserController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public UserProfileDto getCurrentUser(@AuthenticationPrincipal UserDetails userDetails) {
+    public UserProfileDto getCurrentUser(
+            @AuthenticationPrincipal UserDetails userDetails) {
+
         User user = userRepository.findByUsername(userDetails.getUsername())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
+        // Fetch required data for profile construction
         List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
-
-        List<AttendanceHistoryDto> attendanceHistory = attendances.stream()
-                .map(attendance -> new AttendanceHistoryDto(
-                        attendance.getTimestamp(),
-                        attendance.getMeeting().getMeetingType().toString(),
-                        attendance.getMeeting().getName(),
-                        attendance.getMeeting().getSubteam(),
-                        attendance.getMeeting().getId(),
-                        attendance.getMeeting().getToken(),
-                        calculatePoints(attendance.getMeeting().getMeetingType()),
-                        attendance.getStatus().name()  // Critical parameter position
-                ))
-                .collect(Collectors.toList());
-
-        int totalPoints = attendanceHistory.stream()
-                .mapToInt(AttendanceHistoryDto::getPoints)
-                .sum();
-
         List<AbsenceRequest> absenceRequests = absenceRequestRepository.findByUser(user);
-        List<AbsenceRequestDto> absenceRequestDtos = absenceRequests.stream()
-                .map(AbsenceRequestDto::new)
-                .collect(Collectors.toList());
-        return new UserProfileDto(
-                user.getId(),
-                user.getUsername(),
-                user.getRole(),
-                attendanceHistory,
-                totalPoints,
-                absenceRequestDtos,
-                user.isTotpEnabled() // Added TOTP status
-        );
+
+        return buildUserProfileDto(user, attendances, absenceRequests);
     }
 
     @GetMapping("/me/unattended-meetings")
     @Operation(
             summary = "List unattended meetings",
             description = "Retrieve meetings the user hasn't attended",
-            tags = {"User"}
+            tags = {"User"},
+            parameters = {
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Items per page", example = "10")
+            }
     )
     @ApiResponses({
             @ApiResponse(
@@ -265,24 +250,48 @@ public class UserController {
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public List<UnattendedMeetingDto> getUnattendedMeetings(
-            @AuthenticationPrincipal UserDetails userDetails
-    ) {
+    public ResponseEntity<PaginatedResponse<UnattendedMeetingDto>> getUnattendedMeetings(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
         User user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        return meetingRepository.findMeetingsNotAttendedByUser(user).stream()
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Meeting> meetingsPage = meetingRepository.findMeetingsNotAttendedByUser(user, pageable);
+
+        List<UnattendedMeetingDto> content = meetingsPage.getContent()
+                .stream()
                 .map(UnattendedMeetingDto::new)
-                .collect(Collectors.toList());
+                .toList();
+
+        return ResponseEntity.ok(new PaginatedResponse<>(meetingsPage, content, null));
     }
 
-    private int calculatePoints(MeetingType type) {
-        switch (type) {
-            case GENERAL: return 2;
-            case SUBTEAM:
-            case TEAM_GENERAL: return 1;
-            default: return 0;
-        }
+    private UserProfileDto buildUserProfileDto(User user,
+                                               List<Attendance> attendances,
+                                               List<AbsenceRequest> absenceRequests) {
+
+        // Calculate total points from PRESENT attendances
+        int totalPoints = attendances.stream()
+                .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
+                .mapToInt(att -> att.getMeeting().getPoints())
+                .sum();
+
+        // Count pending absence requests
+        long pendingAbsences = absenceRequests.stream()
+                .filter(ar -> ar.getStatus() == AbsenceStatus.PENDING)
+                .count();
+
+        return new UserProfileDto(
+                user.getId(),
+                user.getUsername(),
+                user.getRole(),
+                totalPoints,
+                (int) pendingAbsences,
+                user.isTotpEnabled()
+        );
     }
     @PutMapping("/me/username")
     @Operation(
@@ -428,5 +437,60 @@ public class UserController {
         userRepository.save(user);
 
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/me/attendance-history")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<PaginatedResponse<AttendanceHistoryDto>> getAttendanceHistory(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "timestamp,desc") String sort) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        // Parse sorting
+        String[] sortParams = sort.split(",");
+        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
+
+        Page<Attendance> attendancesPage = attendanceRepository.findByUserWithMeeting(
+                user, pageable
+        );
+
+        List<AttendanceHistoryDto> content = attendancesPage.getContent().stream()
+                .map(att -> new AttendanceHistoryDto(
+                        att.getTimestamp(),
+                        att.getMeeting().getMeetingType().toString(),
+                        att.getMeeting().getName(),
+                        att.getMeeting().getSubteam(),
+                        att.getMeeting().getId(),
+                        att.getMeeting().getToken(),
+                        att.getMeeting().getPoints(),  // Changed from calculatePoints() to direct field access
+                        att.getStatus().name()
+                ))
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(new PaginatedResponse<>(attendancesPage, content, null));
+    }
+    @GetMapping("/me/absence-requests")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getAbsenceRequests(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<AbsenceRequest> requestsPage = absenceRequestRepository.findByUser(user, pageable);
+
+        List<AbsenceRequestDto> content = requestsPage.getContent().stream()
+                .map(AbsenceRequestDto::new)
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(new PaginatedResponse<>(requestsPage, content, null));
     }
 }

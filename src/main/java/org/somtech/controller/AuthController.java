@@ -183,7 +183,12 @@ public class AuthController {
                             mediaType = "application/json",
                             schema = @Schema(implementation = AuthResponse.class),
                             examples = @ExampleObject(
-                                    value = "{\"token\": \"eyJhbGci...\", \"type\": \"Bearer\"}"
+                                    name = "success",
+                                    value = """
+                {
+                    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "type": "Bearer"
+                }"""
                             )
                     )
             ),
@@ -193,7 +198,19 @@ public class AuthController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"Validation failed\"}"
+                                    name = "validation_error",
+                                    value = """
+                {
+                    "timestamp": "2024-02-25T14:30:45Z",
+                    "status": 400,
+                    "error": "Bad Request",
+                    "message": "Validation failed",
+                    "path": "/api/auth/login",
+                    "errors": [
+                        {"field": "username", "message": "Username is required"},
+                        {"field": "password", "message": "Password must be at least 8 characters"}
+                    ]
+                }"""
                             )
                     )
             ),
@@ -203,23 +220,20 @@ public class AuthController {
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Invalid credentials\"}" // Matches actual message
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "429",
-                    description = "Too many requests",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Too Many Requests\", \"message\": null}"
+                                    name = "invalid_credentials",
+                                    value = """
+                {
+                    "timestamp": "2024-02-25T14:32:18Z",
+                    "status": 401,
+                    "error": "Unauthorized",
+                    "message": "Invalid credentials",
+                    "path": "/api/auth/login"
+                }"""
                             )
                     )
             )
-
     })
-        @PostMapping("/login")
+    @PostMapping("/login")
         public AuthResponse login(@Valid @RequestBody AuthRequest request,
             HttpServletRequest servletRequest){
 

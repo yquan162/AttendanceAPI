@@ -10,21 +10,30 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.somtech.dto.*;
 import org.somtech.model.*;
 import org.somtech.model.request.MeetingRequest;
 import org.somtech.model.request.MeetingStatusRequest;
 import org.somtech.model.response.MeetingResponse;
+import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -45,7 +54,7 @@ public class MeetingController {
     @PostMapping("/meetings")
     @Operation(
             summary = "Create new meeting",
-            description = "Generate meeting with unique QR code token",
+            description = "Create meeting with either predefined type or custom type",
             tags = {"Admin"}
     )
     @ApiResponses({
@@ -61,44 +70,93 @@ public class MeetingController {
                     "meetingId": 5,
                     "token": "550e8400-e29b-41d4-a716-446655440000",
                     "qrCodeImage": "iVBORw0KGgoAAAANSUhEUgAAA...",
-                    "name": "Team Workshop"
+                    "name": "Team Workshop",
+                    "type": "CUSTOM",
+                    "customType": "Hackathon",
+                    "customCategory": "Special Events"
                 }"""
                             )
                     )
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid meeting type",
+                    description = "Invalid custom type parameters",
                     content = @Content(
                             mediaType = "application/json",
                             examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid meeting type\"}"
+                                    value = """
+                {
+                    "timestamp": "2024-02-25T14:35:22Z",
+                    "status": 400,
+                    "error": "Bad Request",
+                    "message": "Custom type name must be between 3-50 characters",
+                    "path": "/api/admin/meetings"
+                }"""
                             )
                     )
-            ),
-            @ApiResponse(
-                    responseCode = "401",
-                    description = "Unauthorized access",
-                    content = @Content(mediaType = "application/json")
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public ResponseEntity<MeetingResponse> createMeeting(@RequestBody MeetingRequest request) {
-        String token = UUID.randomUUID().toString();
+    public ResponseEntity<MeetingResponse> createMeeting(@Valid @RequestBody MeetingRequest request) {
         Meeting meeting = new Meeting();
         meeting.setName(request.getName());
-        meeting.setMeetingType(MeetingType.valueOf(request.getMeetingType().toUpperCase()));
+
+        MeetingType meetingType = MeetingType.fromString(request.getMeetingType());
+        meeting.setMeetingType(meetingType);
+
+        // Handle meeting type-specific logic
+        switch (meetingType) {
+            case GENERAL:
+                meeting.setPoints(2);
+                break;
+
+            case SUBTEAM:
+                if (request.getSubteam() == null || request.getSubteam().isBlank()) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Subteam required for SUBTEAM meetings");
+                }
+                meeting.setPoints(1);
+                break;
+
+            case TEAM_GENERAL:
+                meeting.setPoints(1);
+                break;
+
+            case CUSTOM:
+                // Use custom points if provided, otherwise default to 1
+                if (request.getPoints() != null) {
+                    if (request.getPoints() < 1) {
+                        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "Points must be at least 1 for custom meetings");
+                    }
+                    meeting.setPoints(request.getPoints());
+                }
+                break;
+        }
+
+        // Set subteam (nullable for CUSTOM and TEAM_GENERAL)
         meeting.setSubteam(request.getSubteam());
+
+        // Generate token and QR code (existing code)
+        String token = UUID.randomUUID().toString();
         meeting.setToken(token);
         meeting.setActive(true);
         meeting.setCreatedAt(LocalDateTime.now());
         meetingRepository.save(meeting);
 
-        String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken(); // Just the token, not a URL
         try {
+            String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken();
             String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
             MeetingResponse response = new MeetingResponse(
-                    meeting.getId(), token, qrCodeImage, meeting.getName());
+                    meeting.getId(),
+                    token,
+                    qrCodeImage,
+                    meeting.getName(),
+                    meetingType.toString(),
+                    meeting.getCustomTypeName(),
+                    meeting.getCustomCategory(),
+                    meeting.getPoints()  // Add points to response
+            );
             return ResponseEntity.ok(response);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -111,7 +169,12 @@ public class MeetingController {
     @Operation(
             summary = "List all meetings",
             description = "Retrieve paginated meeting list",
-            tags = {"Admin"}
+            tags = {"Admin"},
+            parameters = {
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Items per page", example = "10"),
+                    @Parameter(name = "sort", description = "Sort field,direction", example = "createdAt,desc")
+            }
     )
     @ApiResponses({
             @ApiResponse(
@@ -127,58 +190,130 @@ public class MeetingController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public List<MeetingDto> getAllMeetings() {
-        return meetingRepository.findAll().stream()
+    public ResponseEntity<PaginatedResponse<MeetingDto>> getAllMeetings(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort) {
+
+        String[] sortParams = sort.split(",");
+        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
+
+        Page<Meeting> meetingsPage = meetingRepository.findAll(pageable);
+
+        List<MeetingDto> content = meetingsPage.getContent()
+                .stream()
                 .map(MeetingDto::new)
-                .collect(Collectors.toList());
+                .toList();
+
+        return ResponseEntity.ok(new PaginatedResponse<>(meetingsPage, content, null));
     }
 
-    @GetMapping("/meetings/{token}")
     @Operation(
             summary = "Get meeting details",
-            description = "Retrieve attendance records for a meeting",
+            description = "Retrieve attendance records and metadata for a specific meeting",
             tags = {"Admin"}
     )
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Meeting details",
+                    description = "Meeting details retrieved successfully",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = MeetingDetailsDto.class),
+                            schema = @Schema(implementation = PaginatedResponse.class),
                             examples = @ExampleObject(
                                     value = """
                 {
-                    "id": 5,
-                    "name": "Safety Training",
-                    "attendances": [
-                        {"userId":1,"username":"john","timestamp":"2023-07-25T09:05:00"}
+                    "content": [
+                        {
+                            "userId": 456,
+                            "username": "jane.smith",
+                            "timestamp": "2024-02-25T14:30:00",
+                            "status": "PRESENT"
+                        }
                     ],
-                    "totalPoints": 15
+                    "metadata": {
+                        "meetingId": 789,
+                        "meetingName": "Spring Security Workshop",
+                        "qrCodeImage": "iVBORw0KGgoAAAANSUhEUgAAA..."
+                    },
+                    "currentPage": 0,
+                    "pageSize": 10,
+                    "totalItems": 35,
+                    "totalPages": 4,
+                    "sort": {
+                        "orders": ["timestamp,desc"]
+                    }
                 }"""
                             )
                     )
             ),
-            @ApiResponse(responseCode = "404", description = "Meeting not found")
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Meeting not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "timestamp": "2024-02-25T14:35:22Z",
+                    "status": 404,
+                    "error": "Not Found",
+                    "message": "Meeting not found",
+                    "path": "/api/admin/meetings/abc123"
+                }"""
+                            )
+                    )
+            )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public ResponseEntity<MeetingDetailsDto> getMeetingByToken(@Parameter(description = "Meeting token", example = "550e8400-e29b-41d4-a716-446655440000") @PathVariable String token) {
+    @GetMapping("/meetings/{token}")
+    public ResponseEntity<PaginatedResponse<AttendanceDto>> getMeetingByToken(
+            @Parameter(
+                    description = "Unique meeting token from QR code",
+                    example = "550e8400-e29b-41d4-a716-446655440000"
+            )
+            @PathVariable String token,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
+
         return meetingRepository.findByToken(token)
                 .map(meeting -> {
-                    List<Attendance> attendances = attendanceRepository.findByMeetingIdWithUser(meeting.getId());
-                    int totalPoints = attendances.size() * getPointsPerMeeting(meeting.getMeetingType());
-                    List<AttendanceDto> attendanceDtos = attendances.stream()
+                    // Create meeting metadata
+                    Map<String, Object> metadata = new HashMap<>();
+                    metadata.put("meetingId", meeting.getId());
+                    metadata.put("meetingName", meeting.getName());
+                    metadata.put("qrCodeImage", generateQrCode(meeting.getToken()));
+
+                    // Get paginated attendance
+                    Pageable pageable = PageRequest.of(page, size);
+                    Page<Attendance> attendancesPage = attendanceRepository.findByMeetingId(meeting.getId(), pageable);
+
+                    List<AttendanceDto> content = attendancesPage.getContent().stream()
                             .map(a -> new AttendanceDto(
                                     a.getUser().getId(),
                                     a.getUser().getUsername(),
-                                    a.getTimestamp()
-                            ))
+                                    a.getTimestamp(),
+                                    a.getStatus().name()))
                             .collect(Collectors.toList());
+
                     return ResponseEntity.ok(
-                            new MeetingDetailsDto(meeting, attendanceDtos, totalPoints)
+                            new PaginatedResponse<>(attendancesPage, content, metadata)
                     );
                 })
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    private String generateQrCode(String token) {
+        try {
+            return QrCodeGenerator.generateQRCodeImage(
+                    "https://somtech.mx/api/attendance/scan/" + token,
+                    250,
+                    250
+            );
+        } catch (Exception e) {
+            return ""; // Handle error appropriately
+        }
     }
 
     @PutMapping("/meetings/{token}/status")

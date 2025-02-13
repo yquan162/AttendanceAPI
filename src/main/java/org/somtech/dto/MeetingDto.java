@@ -3,6 +3,8 @@ package org.somtech.dto;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.somtech.model.Meeting;
 import org.somtech.model.MeetingType;
+import org.somtech.util.QrCodeGenerator;
+
 import java.time.LocalDateTime;
 
 @Schema(description = "Meeting data transfer object")
@@ -15,6 +17,8 @@ public class MeetingDto {
     private LocalDateTime createdAt;
     @Schema(description = "Meeting name", example = "Weekly Team Sync")
     private String name;
+    private String qrCodeImage;
+    private int points;
 
     public MeetingDto() {
     }
@@ -27,6 +31,13 @@ public class MeetingDto {
         this.active = meeting.isActive();
         this.createdAt = meeting.getCreatedAt();
         this.name = meeting.getName();  // <-- Added mapping
+        this.points = meeting.getPoints();
+        try {
+            String qrData = "https://somtech.mx/api/attendance/scan/" + this.token;
+            this.qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
+        } catch (Exception e) {
+            this.qrCodeImage = ""; // Consider logging the error
+        }
     }
 
     // Getters and Setters
@@ -44,4 +55,8 @@ public class MeetingDto {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
+    public String getQrCodeImage() {
+        return qrCodeImage;
+    }
+    public int getPoints() { return points; }
 }
