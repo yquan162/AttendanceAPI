@@ -55,7 +55,7 @@ public class MeetingController {
     @Operation(
             summary = "Create new meeting",
             description = "Create meeting with either predefined type or custom type",
-            tags = {"Admin"}
+            tags = {"Meeting"}
     )
     @ApiResponses({
             @ApiResponse(
@@ -169,7 +169,7 @@ public class MeetingController {
     @Operation(
             summary = "List all meetings",
             description = "Retrieve paginated meeting list",
-            tags = {"Admin"},
+            tags = {"Meeting"},
             parameters = {
                     @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
                     @Parameter(name = "size", description = "Items per page", example = "10"),
@@ -212,7 +212,7 @@ public class MeetingController {
     @Operation(
             summary = "Get meeting details",
             description = "Retrieve attendance records and metadata for a specific meeting",
-            tags = {"Admin"}
+            tags = {"Meeting"}
     )
     @ApiResponses({
             @ApiResponse(
@@ -320,7 +320,7 @@ public class MeetingController {
     @Operation(
             summary = "Toggle meeting activity",
             description = "Activate/deactivate a meeting",
-            tags = {"Admin"}
+            tags = {"Meeting"}
     )
     @ApiResponses({
             @ApiResponse(

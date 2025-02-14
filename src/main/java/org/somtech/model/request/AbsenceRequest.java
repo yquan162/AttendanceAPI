@@ -8,6 +8,7 @@ import org.somtech.model.User;
 import java.time.LocalDateTime;
 
 @Entity
+@Table(name = "absence_request")
 public class AbsenceRequest {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

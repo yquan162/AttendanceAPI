@@ -1,55 +1,60 @@
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.4.2' // Ensure this matches the desired Spring Boot version
+    id 'org.springframework.boot' version '3.4.2'
     id 'io.spring.dependency-management' version '1.1.7'
 }
 
 group = 'org.somtech'
 version = '1.0-SNAPSHOT'
 
+ext {
+    flywayVersion = '10.11.0'  // Minimum version supporting PostgreSQL 17
+    postgresqlVersion = '42.7.3'  // Latest stable PostgreSQL JDBC driver
+}
+
 repositories {
     mavenCentral()
 }
 
 dependencies {
-    testImplementation platform('org.junit:junit-bom:5.10.0')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    // Spring Boot Starter Web
+    // Spring Boot Starters
     implementation 'org.springframework.boot:spring-boot-starter-web'
-
-    // Spring Boot Starter Data JPA
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
-
-    // H2 Database (runtime only)
-    runtimeOnly 'com.h2database:h2'
-
-    // Spring Boot Starter Security
     implementation 'org.springframework.boot:spring-boot-starter-security'
-
-    // JWT Library (JJWT)
-    implementation 'io.jsonwebtoken:jjwt:0.12.6'
-
-    // Spring Boot Starter Test (optional, for testing)
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    //QR Generation
-    implementation 'com.google.zxing:core:3.5.0'
-    implementation 'com.google.zxing:javase:3.5.0'
-    //OpenAPI and Swagger UI
-    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.4'
-    // For javax.validation
-    implementation 'javax.validation:validation-api:2.0.1.Final'
-
-    // For javax.servlet
-    implementation 'javax.servlet:servlet-api:2.5'
-
-    //Guava for rate limiting
-    implementation 'com.google.guava:guava:33.4.0-jre'
-
-    //Bean Validator
     implementation 'org.springframework.boot:spring-boot-starter-validation'
 
-    //TOTP
+    // Database
+    implementation "org.flywaydb:flyway-core:${flywayVersion}"
+    implementation("org.flywaydb:flyway-database-postgresql")
+    implementation "org.postgresql:postgresql:${postgresqlVersion}"
+    implementation 'com.zaxxer:HikariCP'
+
+    // Security & JWT
+    implementation 'io.jsonwebtoken:jjwt:0.12.6'
+
+    // QR Generation
+    implementation 'com.google.zxing:core:3.5.0'
+    implementation 'com.google.zxing:javase:3.5.0'
+
+    // OpenAPI
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.4'
+
+    // TOTP
     implementation 'com.warrenstrange:googleauth:1.5.0'
+
+    // Utilities
+    implementation 'com.google.guava:guava:33.4.0-jre'
+
+    // Testing
+    testImplementation platform('org.junit:junit-bom:5.10.0')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+
+    // Servlet
+    implementation 'javax.servlet:servlet-api:2.5'
+
+    // Validation
+    implementation 'javax.validation:validation-api:2.0.1.Final'
 }
 
 test {

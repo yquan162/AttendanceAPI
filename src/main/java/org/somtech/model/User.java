@@ -61,6 +61,7 @@ public class User {
     @Column(name = "totp_enabled")
     private boolean totpEnabled = false;
 
+
     // Add these getters and setters
     public String getTotpSecret() {
         return totpSecret;
