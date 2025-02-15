@@ -1,4 +1,4 @@
-package org.somtech.model;
+package org.somtech.config;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

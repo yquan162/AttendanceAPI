@@ -1,7 +1,7 @@
 package org.somtech.dto;
 
-import org.somtech.model.Meeting;
-import org.somtech.model.MeetingType;
+import org.somtech.model.entity.Meeting;
+import org.somtech.model.enumerated.MeetingType;
 
 import java.time.LocalDateTime;
 

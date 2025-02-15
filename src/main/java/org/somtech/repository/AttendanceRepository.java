@@ -1,8 +1,8 @@
 package org.somtech.repository;
 
-import org.somtech.model.Attendance;
-import org.somtech.model.Meeting;
-import org.somtech.model.User;
+import org.somtech.model.entity.Attendance;
+import org.somtech.model.entity.Meeting;
+import org.somtech.model.entity.User;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;

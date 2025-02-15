@@ -1,6 +1,6 @@
 package org.somtech.security;
 
-import org.somtech.model.User;
+import org.somtech.model.entity.User;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.*;

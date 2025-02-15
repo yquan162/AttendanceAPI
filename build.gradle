@@ -55,6 +55,10 @@ dependencies {
 
     // Validation
     implementation 'javax.validation:validation-api:2.0.1.Final'
+
+    // Lombok
+    implementation 'org.projectlombok:lombok:1.18.30'
+    annotationProcessor 'org.projectlombok:lombok:1.18.30'
 }
 
 test {

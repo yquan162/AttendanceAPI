@@ -1,6 +1,6 @@
 package org.somtech.repository;
 
-import org.somtech.model.User;
+import org.somtech.model.entity.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

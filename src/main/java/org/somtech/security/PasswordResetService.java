@@ -1,8 +1,7 @@
 package org.somtech.security;
 
 import com.google.common.util.concurrent.RateLimiter;
-import org.apache.commons.logging.LogFactory;
-import org.somtech.model.User;
+import org.somtech.model.entity.User;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;

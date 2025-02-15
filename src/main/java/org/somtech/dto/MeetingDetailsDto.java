@@ -1,6 +1,5 @@
 package org.somtech.dto;
 
-import org.somtech.model.Meeting;
 import java.util.List;
 
 public class MeetingDetailsDto{

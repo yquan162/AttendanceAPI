@@ -1,0 +1,48 @@
+package org.somtech.model.response;
+
+import org.somtech.model.entity.Subtask;
+import org.somtech.model.entity.SubtaskAssignee;
+import org.somtech.model.enumerated.SubtaskStatus;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
+
+public record SubtaskResponse(
+        Long id,
+        String title,
+        String description,
+        SubtaskStatus status,
+        LocalDateTime dueDate,
+        String subteamName,
+        List<AssigneeInfo> assignees,
+        String creator,
+        LocalDateTime createdAt
+) {
+    public record AssigneeInfo(
+            Long userId,
+            String username,
+            LocalDateTime assignedAt,
+            String assignedBy
+    ) {}
+
+    public SubtaskResponse(Subtask subtask) {
+        this(
+                subtask.getId(),
+                subtask.getTitle(),
+                subtask.getDescription(),
+                subtask.getStatus(),
+                subtask.getDueDate(),
+                subtask.getSubteam().getName(),
+                subtask.getSubtaskAssignees().stream()
+                        .map(sa -> new AssigneeInfo(
+                                sa.getAssignee().getId(),
+                                sa.getAssignee().getUsername(),
+                                sa.getAssignedAt(),
+                                sa.getAssignedBy().getUsername()
+                        ))
+                        .collect(Collectors.toList()),
+                subtask.getCreatedBy().getUsername(),
+                subtask.getCreatedAt()
+        );
+    }
+}

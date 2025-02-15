@@ -1,45 +1,51 @@
 package org.somtech.dto;
 
+import lombok.Getter;
+import lombok.Setter;
+import org.somtech.model.enumerated.SubtaskStatus;
+
+import java.time.LocalDateTime;
+import java.util.List;
+@Getter
+@Setter
 public class UserProfileDto {
     private Long id;
     private String username;
     private String role;
     private int totalPoints;
-    private int pendingAbsences;  // New field
+    private int pendingAbsences;
     private boolean totpEnabled;
 
-    public UserProfileDto() {
-    }
+    // New subteam-related fields
+    private List<SubteamRole> subteamRoles;
+    private List<SubtaskInfo> assignedTasks;
+
+    public record SubteamRole(
+            Long subteamId,
+            String subteamName,
+            String role  // LEAD, CO_LEAD, or MEMBER
+    ) {}
+
+    public record SubtaskInfo(
+            Long taskId,
+            String title,
+            SubtaskStatus status,
+            LocalDateTime dueDate,
+            String subteamName,
+            String assignedBy
+    ) {}
 
     // Updated constructor
     public UserProfileDto(Long id, String username, String role,
-                          int totalPoints, int pendingAbsences, boolean totpEnabled) {
+                          int totalPoints, int pendingAbsences, boolean totpEnabled,
+                          List<SubteamRole> subteamRoles, List<SubtaskInfo> assignedTasks) {
         this.id = id;
         this.username = username;
         this.role = role;
         this.totalPoints = totalPoints;
         this.pendingAbsences = pendingAbsences;
         this.totpEnabled = totpEnabled;
+        this.subteamRoles = subteamRoles;
+        this.assignedTasks = assignedTasks;
     }
-
-    // Getters and setters
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
-
-    public int getTotalPoints() { return totalPoints; }
-    public void setTotalPoints(int totalPoints) { this.totalPoints = totalPoints; }
-
-    public int getPendingAbsences() { return pendingAbsences; }  // New getter
-    public void setPendingAbsences(int pendingAbsences) {  // New setter
-        this.pendingAbsences = pendingAbsences;
-    }
-
-    public boolean isTotpEnabled() { return totpEnabled; }
-    public void setTotpEnabled(boolean totpEnabled) { this.totpEnabled = totpEnabled; }
 }

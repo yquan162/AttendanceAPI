@@ -1,9 +1,9 @@
 package org.somtech.model.request;
 
 import jakarta.persistence.*;
-import org.somtech.model.AbsenceStatus;
-import org.somtech.model.Meeting;
-import org.somtech.model.User;
+import org.somtech.model.enumerated.AbsenceStatus;
+import org.somtech.model.entity.Meeting;
+import org.somtech.model.entity.User;
 
 import java.time.LocalDateTime;
 

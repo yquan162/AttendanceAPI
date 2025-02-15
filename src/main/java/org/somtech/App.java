@@ -7,7 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 
 @SpringBootApplication
-@EntityScan(basePackages = "org.somtech.model")
+@EntityScan(basePackages = {"org.somtech.model", "org.somtech.config"})
 public class App {
     private static final Logger log = LoggerFactory.getLogger(App.class);
 

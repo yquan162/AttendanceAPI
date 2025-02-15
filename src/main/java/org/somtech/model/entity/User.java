@@ -1,0 +1,54 @@
+package org.somtech.model.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.util.HashSet;
+import java.util.Set;
+
+@Entity
+@Table(name = "users")
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class User {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String username;
+    private String password;
+    private String role;
+
+    @Column(name = "totp_secret")
+    private String totpSecret;
+
+    @Column(name = "totp_enabled")
+    private boolean totpEnabled = false;
+
+    @OneToMany(mappedBy = "lead", fetch = FetchType.LAZY)
+    private Set<Subteam> leadingSubteams = new HashSet<>();
+
+    @OneToMany(mappedBy = "user")
+    private Set<SubteamCoLead> coLeadingSubteams = new HashSet<>();
+
+    @OneToMany(mappedBy = "user")
+    private Set<SubteamMember> memberSubteams = new HashSet<>();
+
+    // Constructor for basic user creation
+    public User(String username, String password, String role) {
+        this.username = username;
+        this.password = password;
+        this.role = role;
+    }
+
+    public boolean isSysAdmin() {
+        return "ROLE_SYSADMIN".equals(this.role);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode(); // Safe default for JPA entities
+    }
+}
+

@@ -16,10 +16,17 @@ import org.somtech.dto.AbsenceRequestDto;
 import org.somtech.dto.AbsenceRequestSubmissionDto;
 import org.somtech.dto.UserProfileDto;
 import org.somtech.dto.AttendanceHistoryDto;
+import org.somtech.model.entity.Subtask;
+import org.somtech.model.entity.User;
+import org.somtech.model.entity.Meeting;
+import org.somtech.model.entity.Attendance;
+import org.somtech.model.enumerated.AbsenceStatus;
+import org.somtech.model.enumerated.AttendanceStatus;
 import org.somtech.model.request.ChangeUsernameRequest;
 import org.somtech.model.request.ChangePasswordRequest;
 import org.somtech.model.request.AbsenceRequest;
 import org.somtech.model.response.PaginatedResponse;
+import org.somtech.repository.*;
 import org.somtech.security.TotpService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,11 +35,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.somtech.dto.UnattendedMeetingDto;
-import org.somtech.model.*;
-import org.somtech.repository.AbsenceRequestRepository;
-import org.somtech.repository.AttendanceRepository;
-import org.somtech.repository.MeetingRepository;
-import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -41,6 +43,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -61,6 +64,9 @@ public class UserController {
 
     @Autowired
     private AbsenceRequestRepository absenceRequestRepository;
+
+    @Autowired
+    private SubtaskRepository subtaskRepository;
 
     @Autowired
     private MeetingRepository meetingRepository;
@@ -284,13 +290,63 @@ public class UserController {
                 .filter(ar -> ar.getStatus() == AbsenceStatus.PENDING)
                 .count();
 
+        // Build subteam roles list
+        List<UserProfileDto.SubteamRole> subteamRoles = new ArrayList<>();
+
+        // Add roles where user is lead
+        user.getLeadingSubteams().forEach(subteam ->
+                subteamRoles.add(new UserProfileDto.SubteamRole(
+                        subteam.getId(),
+                        subteam.getName(),
+                        "LEAD"
+                ))
+        );
+
+        // Add roles where user is co-lead
+        user.getCoLeadingSubteams().forEach(coLead ->
+                subteamRoles.add(new UserProfileDto.SubteamRole(
+                        coLead.getSubteam().getId(),
+                        coLead.getSubteam().getName(),
+                        "CO_LEAD"
+                ))
+        );
+
+        // Add roles where user is member
+        user.getMemberSubteams().forEach(member ->
+                subteamRoles.add(new UserProfileDto.SubteamRole(
+                        member.getSubteam().getId(),
+                        member.getSubteam().getName(),
+                        "MEMBER"
+                ))
+        );
+
+        // Get assigned tasks using the new method
+        // Using PageRequest.of(0, Integer.MAX_VALUE) to get all tasks
+        // Note: In a production environment, you might want to limit this or implement pagination
+        List<Subtask> assignedTasks = subtaskRepository
+                .findByAssigneeId(user.getId(), PageRequest.of(0, Integer.MAX_VALUE))
+                .getContent();
+
+        List<UserProfileDto.SubtaskInfo> taskInfo = assignedTasks.stream()
+                .map(task -> new UserProfileDto.SubtaskInfo(
+                        task.getId(),
+                        task.getTitle(),
+                        task.getStatus(),
+                        task.getDueDate(),
+                        task.getSubteam().getName(),
+                        task.getCreatedBy().getUsername()
+                ))
+                .collect(Collectors.toList());
+
         return new UserProfileDto(
                 user.getId(),
                 user.getUsername(),
                 user.getRole(),
                 totalPoints,
                 (int) pendingAbsences,
-                user.isTotpEnabled()
+                user.isTotpEnabled(),
+                subteamRoles,
+                taskInfo
         );
     }
     @PutMapping("/me/username")
