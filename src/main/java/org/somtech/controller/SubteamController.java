@@ -319,4 +319,92 @@ public class SubteamController {
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
 
+    @DeleteMapping("/{subteamId}/lead")
+    @Operation(summary = "Remove subteam lead")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<SubteamResponse> removeLead(@PathVariable Long subteamId) {
+        subteamService.removeLead(subteamId);
+
+        Subteam subteam = subteamRepository.findById(subteamId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        // Get co-leads
+        List<SubteamResponse.UserInfo> coLeads = subteamCoLeadRepository
+                .findCoLeadsBySubteamId(subteamId)
+                .stream()
+                .map(c -> new SubteamResponse.UserInfo(
+                        c.getUser().getId(),
+                        c.getUser().getUsername()))
+                .toList();
+
+        // Get members
+        Page<SubteamResponse.UserInfo> members = subteamMemberRepository
+                .findBySubteamId(subteamId, PageRequest.of(0, 10))
+                .map(m -> new SubteamResponse.UserInfo(
+                        m.getUser().getId(),
+                        m.getUser().getUsername()));
+
+        return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
+    }
+
+    @DeleteMapping("/{subteamId}/co-lead/{userId}")
+    @Operation(summary = "Remove co-lead from subteam")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<SubteamResponse> removeCoLead(
+            @PathVariable Long subteamId,
+            @PathVariable Long userId) {
+        subteamService.removeCoLead(subteamId, userId);
+
+        Subteam subteam = subteamRepository.findById(subteamId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        // Get updated co-leads
+        List<SubteamResponse.UserInfo> coLeads = subteamCoLeadRepository
+                .findCoLeadsBySubteamId(subteamId)
+                .stream()
+                .map(c -> new SubteamResponse.UserInfo(
+                        c.getUser().getId(),
+                        c.getUser().getUsername()))
+                .toList();
+
+        // Get members
+        Page<SubteamResponse.UserInfo> members = subteamMemberRepository
+                .findBySubteamId(subteamId, PageRequest.of(0, 10))
+                .map(m -> new SubteamResponse.UserInfo(
+                        m.getUser().getId(),
+                        m.getUser().getUsername()));
+
+        return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
+    }
+
+    @DeleteMapping("/{subteamId}/member/{userId}")
+    @Operation(summary = "Remove member from subteam")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<SubteamResponse> removeMember(
+            @PathVariable Long subteamId,
+            @PathVariable Long userId) {
+        subteamService.removeMember(subteamId, userId);
+
+        Subteam subteam = subteamRepository.findById(subteamId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        // Get co-leads
+        List<SubteamResponse.UserInfo> coLeads = subteamCoLeadRepository
+                .findCoLeadsBySubteamId(subteamId)
+                .stream()
+                .map(c -> new SubteamResponse.UserInfo(
+                        c.getUser().getId(),
+                        c.getUser().getUsername()))
+                .toList();
+
+        // Get updated members
+        Page<SubteamResponse.UserInfo> members = subteamMemberRepository
+                .findBySubteamId(subteamId, PageRequest.of(0, 10))
+                .map(m -> new SubteamResponse.UserInfo(
+                        m.getUser().getId(),
+                        m.getUser().getUsername()));
+
+        return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
+    }
+
 }

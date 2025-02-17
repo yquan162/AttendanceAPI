@@ -59,8 +59,31 @@ dependencies {
     // Lombok
     implementation 'org.projectlombok:lombok:1.18.30'
     annotationProcessor 'org.projectlombok:lombok:1.18.30'
+
+    implementation 'org.springframework:spring-orm'
 }
 
 test {
     useJUnitPlatform()
 }
+
+bootJar {
+    mainClass = 'org.somtech.App'
+}
+
+/*jar {
+    duplicatesStrategy(DuplicatesStrategy.EXCLUDE)
+    manifest {
+        attributes(
+                'Main-Class': 'org.somtech.App'
+        )
+    }
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    from('src/main/resources') {
+        include 'application.properties'z
+    }
+}
+
+ */
