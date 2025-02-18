@@ -69,6 +69,8 @@ test {
 
 bootJar {
     mainClass = 'org.somtech.App'
+    // Exclude application.properties from the JAR
+    exclude 'application.properties'
 }
 
 /*jar {

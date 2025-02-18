@@ -73,4 +73,15 @@ public class DataSourceConfiguration {
     }
 
     private record DatabaseInfo(String baseUrl, String name) {}
+    public static void validateAndInitializeDatabase(String username, String password) throws SQLException {
+        try {
+            String url = "jdbc:postgresql://localhost:5432/postgres";
+            try (Connection conn = DriverManager.getConnection(url, username, password)) {
+                // Just test if we can connect with these credentials
+                return;
+            }
+        } catch (SQLException e) {
+            throw new SQLException("Failed to validate database credentials", e);
+        }
+    }
 }
