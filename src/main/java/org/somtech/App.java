@@ -54,7 +54,7 @@ public class App implements ApplicationListener<ContextRefreshedEvent> {
             
             # OpenAPI Configuration
             app.openapi.title=Attendance System API
-            app.openapi.version=0.3.0
+            app.openapi.version=0.3.1
             app.openapi.description=API documentation for Attendance System
             
             # Database

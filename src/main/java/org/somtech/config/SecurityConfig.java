@@ -83,7 +83,7 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
-                        // Admin endpoints accessible to both ADMIN and SUPER_ADMIN
+                        // Admin endpoints accessible to both ADMIN and SYSADMIN
                         .requestMatchers(HttpMethod.PUT, "/api/admin/users/**").hasAnyRole("ADMIN", "SYSADMIN")
                         .requestMatchers("/api/admin/config/**").hasAnyRole("ADMIN", "SYSADMIN")
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SYSADMIN")
