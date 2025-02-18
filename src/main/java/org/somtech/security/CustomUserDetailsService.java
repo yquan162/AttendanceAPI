@@ -40,4 +40,11 @@ public class CustomUserDetailsService implements UserDetailsService {
     public boolean userExists(String username) {
         return userRepository.findByUsername(username).isPresent();
     }
+
+    public void updatePassword(String username, String newPassword) {
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+    }
 }

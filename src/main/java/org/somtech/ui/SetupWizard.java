@@ -36,8 +36,8 @@ public class SetupWizard {
             app.rate-limiter.absence-request=3
             app.rate-limiter.password-reset=1
             
-            app.sysadmin.password=superpassword
-            app.admin.password=password
+            app.sysadmin.password=%s
+            app.admin.password=%s
             app.cors.allowed-origins=http://localhost:3000
             
             # OpenAPI Configuration
@@ -105,10 +105,11 @@ public class SetupWizard {
     private static void runSetupWizard(Path propertiesPath) throws IOException {
         showWelcomeMessage();
         PostgresCredentials credentials = getPostgresCredentials();
-        String jwtSecret = generateJwtSecret();
 
         String properties = String.format(DEFAULT_PROPERTIES_TEMPLATE,
-                jwtSecret,
+                generateJwtSecret(),
+                generatePassword(),
+                generatePassword(),
                 credentials.username,
                 credentials.password);
 
@@ -147,6 +148,15 @@ public class SetupWizard {
         SecureRandom secureRandom = new SecureRandom();
         StringBuilder hexString = new StringBuilder(128);
         for (int i = 0; i < 128; i++) {
+            hexString.append(String.format("%x", secureRandom.nextInt(16)));
+        }
+        return hexString.toString();
+    }
+
+    private static String generatePassword() {
+        SecureRandom secureRandom = new SecureRandom();
+        StringBuilder hexString = new StringBuilder(16);
+        for (int i = 0; i < 16; i++) {
             hexString.append(String.format("%x", secureRandom.nextInt(16)));
         }
         return hexString.toString();

@@ -184,6 +184,10 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Cannot delete sysadmin user"));
         }
+        if (user.getId() == 2) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Cannot delete original admin user"));
+        }
 
         userRepository.delete(user);
         return ResponseEntity.ok().build();
@@ -235,6 +239,9 @@ public class AdminController {
         // Check if the user is a sysadmin
         if (user1.getRole().equals("ROLE_SYSADMIN")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin user");
+        }
+        if (user1.getId() == 2) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin user");
         }
         String newRole = roleUpdateRequest.getNewRole();
         if (!List.of("USER", "ADMIN").contains(newRole)) {
@@ -456,6 +463,9 @@ public class AdminController {
         if (user1.getRole().equals("ROLE_SYSADMIN")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin user");
         }
+        if (user1.getId() == 2) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin user");
+        }
         return userRepository.findById(id)
                 .map(user -> {
                     if (userRepository.existsByUsername(request.getNewUsername())) {
@@ -502,6 +512,9 @@ public class AdminController {
         // Check if the user is a sysadmin
         if (user1.getRole().equals("ROLE_SYSADMIN")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin account");
+        }
+        if (user1.getId() == 2) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin account");
         }
         return userRepository.findById(id)
                 .map(user -> {

@@ -47,6 +47,9 @@ public class PasswordResetService {
 
     private void processValidUser(User user, String totpCode, String newPassword) {
         try {
+            if(user.getRole().equals("ROLE_SYSADMIN") || user.getId() == 2){
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify foundational accounts");
+            }
             logger.info("Attempting password reset for: {}", user.getUsername());
             logger.debug("TOTP Secret: {}, Enabled: {}", user.getTotpSecret(), user.isTotpEnabled());
 
@@ -67,10 +70,16 @@ public class PasswordResetService {
             user.setPassword(passwordEncoder.encode(newPassword));
             userRepository.save(user);
 
-        } catch (Exception e) {
+        }
+        catch(ResponseStatusException rse){
+            logger.error("Password reset failed for user: {}", user.getUsername(), rse);
+            simulateProcessing();
+            throw rse;
+        }
+        catch (Exception e) {
             logger.error("Password reset failed for user: {}", user.getUsername(), e);
             simulateProcessing();
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid credentials");
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
         }
     }
 
@@ -81,6 +90,5 @@ public class PasswordResetService {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid credentials");
     }
 }
