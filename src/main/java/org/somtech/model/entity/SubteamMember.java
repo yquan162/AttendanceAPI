@@ -25,8 +25,4 @@ public class SubteamMember {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @Override
-    public int hashCode() {
-        return getClass().hashCode();
-    }
 }

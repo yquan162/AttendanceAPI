@@ -76,8 +76,4 @@ public class Subtask {
         return this.assignees;
     }
 
-    @Override
-    public int hashCode() {
-        return getClass().hashCode();
-    }
 }

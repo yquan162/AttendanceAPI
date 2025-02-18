@@ -45,10 +45,5 @@ public class User {
     public boolean isSysAdmin() {
         return "ROLE_SYSADMIN".equals(this.role);
     }
-
-    @Override
-    public int hashCode() {
-        return getClass().hashCode(); // Safe default for JPA entities
-    }
 }
 
