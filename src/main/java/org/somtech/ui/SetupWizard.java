@@ -42,7 +42,7 @@ public class SetupWizard {
             
             # OpenAPI Configuration
             app.openapi.title=Attendance System API
-            app.openapi.version=0.3.3
+            app.openapi.version=0.3.4
             app.openapi.description=API documentation for Attendance System
             
             # Database
@@ -63,9 +63,18 @@ public class SetupWizard {
             """;
 
     public static void runSetupIfNeeded() throws IOException {
+        String currentDir = System.getProperty("user.dir") + "\\src\\main\\resources\\";;
         Path propertiesPath = Paths.get("application.properties");
+        Path devPropertiesPath = Paths.get(currentDir, "application.properties");
 
-        if (!Files.exists(propertiesPath)) {
+        boolean propertiesExists = Files.exists(propertiesPath);
+        boolean devPropertiesExists = Files.exists(devPropertiesPath);
+
+        // For debugging
+        log.info("Properties path exists: {}", propertiesExists);
+        log.info("Dev properties path exists: {}", devPropertiesExists);
+
+        if (!propertiesExists && !devPropertiesExists) {
             initializeLanterna();
             try {
                 runSetupWizard(propertiesPath);
@@ -212,6 +221,7 @@ public class SetupWizard {
                     } catch (IOException ex) {
                         log.error("Failed to stop screen", ex);
                     }
+                    log.error("User aborted setup. Please retry setup or manually create application.properties");
                     System.exit(1);
                 }
             }
