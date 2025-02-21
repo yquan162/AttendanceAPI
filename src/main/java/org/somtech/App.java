@@ -21,6 +21,12 @@ public class App implements ApplicationListener<ContextRefreshedEvent> {
     @Value("${server.port:8080}")
     private int serverPort;
 
+    @Value("${git.commit:unknown}")
+    private String gitCommit;
+
+    @Value("${git.commit.time:unknown}")
+    private String gitCommitTime;
+
     public static void main(String[] args) {
         try {
             SetupWizard.runSetupIfNeeded();
@@ -39,5 +45,7 @@ public class App implements ApplicationListener<ContextRefreshedEvent> {
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {
         log.info("Application started on port: {}", serverPort);
+        log.info("Built from git commit: {} ({})", gitCommit, gitCommitTime);
     }
+
 }

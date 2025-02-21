@@ -2,6 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '3.4.2'
     id 'io.spring.dependency-management' version '1.1.7'
+    id 'com.gorylenko.gradle-git-properties' version '2.4.1'
 }
 
 group = 'org.somtech'
@@ -63,6 +64,7 @@ dependencies {
     implementation 'org.springframework:spring-orm'
 
     implementation 'com.googlecode.lanterna:lanterna:3.1.3'
+
 }
 
 test {
@@ -73,6 +75,27 @@ bootJar {
     mainClass = 'org.somtech.App'
     // Exclude application.properties from the JAR
     exclude 'application.properties'
+}
+
+processResources {
+    filesMatching('application.properties') {
+        expand(
+                gitCommit: {
+                    try {
+                        return 'git rev-parse --short HEAD'.execute().text.trim()
+                    } catch (Exception e) {
+                        return 'unknown'
+                    }
+                }(),
+                gitCommitTime: {
+                    try {
+                        return 'git log -1 --format=%cd --date=format:"%Y-%m-%d %H:%M:%S"'.execute().text.trim()
+                    } catch (Exception e) {
+                        return 'unknown time'
+                    }
+                }()
+        )
+    }
 }
 
 /*jar {
