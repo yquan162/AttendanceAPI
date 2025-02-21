@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'org.somtech'
-version = '0.3.7-SNAPSHOT'
+version = '0.3.10-SNAPSHOT'
 
 ext {
     flywayVersion = '10.11.0'  // Minimum version supporting PostgreSQL 17
