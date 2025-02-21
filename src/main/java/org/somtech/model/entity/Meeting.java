@@ -1,6 +1,8 @@
-package org.somtech.model;
+package org.somtech.model.entity;
 
 import jakarta.persistence.*;
+import org.somtech.model.enumerated.MeetingType;
+
 import java.time.LocalDateTime;
 
 @Entity

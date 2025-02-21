@@ -1,8 +1,8 @@
 package org.somtech.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.somtech.model.Meeting;
-import org.somtech.model.MeetingType;
+import org.somtech.model.entity.Meeting;
+import org.somtech.model.enumerated.MeetingType;
 import org.somtech.util.QrCodeGenerator;
 
 import java.time.LocalDateTime;

@@ -14,13 +14,14 @@ import com.google.common.util.concurrent.RateLimiter;
 import org.apache.commons.logging.LogFactory;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
-import org.somtech.model.*;
+import org.somtech.model.entity.User;
 import org.somtech.model.request.AuthRequest;
 import org.somtech.model.request.RegisterRequest;
 import org.somtech.model.request.TotpPasswordResetRequest;
 import org.somtech.model.request.TotpVerificationRequest;
 import org.somtech.model.response.AuthResponse;
 import org.somtech.model.response.TotpSetupResponse;
+import org.somtech.repository.RegistrationConfigRepository;
 import org.somtech.repository.UserRepository;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JwtService;
@@ -59,8 +60,6 @@ public class AuthController {
     @Autowired
     private JwtService jwtService;
 
-    @Autowired
-    private final RegistrationConfig registrationConfig;
 
     @Autowired
     private UserRepository userRepository;
@@ -75,20 +74,21 @@ public class AuthController {
     private final RateLimiter passwordResetRateLimiter;
 
     private final PasswordResetService passwordResetService;
+    @Autowired
+    private final RegistrationConfigRepository registrationConfigRepository;
 
     @Autowired
     public AuthController(
-            RegistrationConfig registrationConfig,
             @Qualifier("loginRateLimiter") RateLimiter loginRateLimiter,
             @Qualifier("registrationRateLimiter") RateLimiter registrationRateLimiter,
             @Qualifier("passwordResetRequestRateLimiter") RateLimiter passwordResetRateLimiter,
-            PasswordResetService passwordResetService
+            PasswordResetService passwordResetService, RegistrationConfigRepository registrationConfigRepository
     ){
-        this.registrationConfig = registrationConfig;
         this.loginRateLimiter = loginRateLimiter;
         this.registrationRateLimiter = registrationRateLimiter;
         this.passwordResetRateLimiter = passwordResetRateLimiter;
         this.passwordResetService = passwordResetService;
+        this.registrationConfigRepository = registrationConfigRepository;
     };
 
     // Register Endpoint
@@ -147,7 +147,11 @@ public class AuthController {
         if (!result) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
-        if (!registrationConfig.isEnabled()) {
+        boolean registrationEnabled = registrationConfigRepository.findById(1L)
+                .map(RegistrationConfig::isEnabled)
+                .orElse(true); // Default to enabled if not found
+
+        if (!registrationEnabled) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("message", "User registration is currently disabled"));
         }
@@ -155,11 +159,14 @@ public class AuthController {
         if (customUserDetailsService.userExists(request.getUsername())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username exists");
         }
-
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+        }
         User savedUser = customUserDetailsService.saveUser(
                 request.getUsername(),
                 request.getPassword(),
-                "ROLE_USER"
+                "ROLE_USER",
+                request.getEmail()
         );
 
         return ResponseEntity.ok(new UserDto(

@@ -3,23 +3,31 @@ package org.somtech.security;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
-import org.springframework.stereotype.Service;
-import javax.crypto.SecretKey;
 
 @Service
 public class JwtService {
-    private static final String SECRET_KEY = "9833b6a1242171bfac376500c20cb9f01705b45a1f474db17b58c319125c9e97da8aee3cebaab74741f11722f8c2d49b4007d59872e5f982768c75cef89ebf3c";
-    private static final long EXPIRATION_TIME = 4 * 1000 * 60 * 60; // 4 hours
 
-    private final Key key;
+    @Value("${jwt.secret}")
+    private String secretKey;
 
-    public JwtService() {
-        byte[] keyBytes = SECRET_KEY.getBytes(StandardCharsets.UTF_8);
+    @Value("${jwt.expiration}")
+    private long expirationTime;
+
+    private Key key;
+
+    // Initialize after properties are set
+    @PostConstruct
+    public void init() {
+        byte[] keyBytes = secretKey.getBytes(StandardCharsets.UTF_8);
         this.key = Keys.hmacShaKeyFor(keyBytes);
     }
 
@@ -27,7 +35,7 @@ public class JwtService {
         return Jwts.builder()
                 .subject(username)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + EXPIRATION_TIME))
+                .expiration(new Date(System.currentTimeMillis() + expirationTime * 1000))
                 .signWith(key)
                 .compact();
     }

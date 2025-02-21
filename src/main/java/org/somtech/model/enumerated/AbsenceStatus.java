@@ -1,4 +1,4 @@
-package org.somtech.model;
+package org.somtech.model.enumerated;
 
 public enum AbsenceStatus {
     PENDING, APPROVED, DENIED

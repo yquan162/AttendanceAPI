@@ -1,8 +1,7 @@
 package org.somtech.security;
 
 import com.google.common.util.concurrent.RateLimiter;
-import org.apache.commons.logging.LogFactory;
-import org.somtech.model.User;
+import org.somtech.model.entity.User;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -42,12 +41,20 @@ public class PasswordResetService {
         }
 
         userRepository.findByUsername(username)
-                .ifPresentOrElse(user -> processValidUser(user, totpCode, newPassword),
-                        () -> simulateProcessing());
+                .ifPresentOrElse(
+                        user -> processValidUser(user, totpCode, newPassword),
+                        () -> {
+                            logger.debug("Password reset attempted for non-existent user: {}", username);
+                            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+                        }
+                );
     }
 
     private void processValidUser(User user, String totpCode, String newPassword) {
         try {
+            if(user.getRole().equals("ROLE_SYSADMIN") || user.getId() == 2){
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify foundational accounts");
+            }
             logger.info("Attempting password reset for: {}", user.getUsername());
             logger.debug("TOTP Secret: {}, Enabled: {}", user.getTotpSecret(), user.isTotpEnabled());
 
@@ -68,20 +75,14 @@ public class PasswordResetService {
             user.setPassword(passwordEncoder.encode(newPassword));
             userRepository.save(user);
 
-        } catch (Exception e) {
+        }
+        catch(ResponseStatusException rse){
+            logger.error("Password reset failed for user: {}", user.getUsername(), rse);
+            throw rse;
+        }
+        catch (Exception e) {
             logger.error("Password reset failed for user: {}", user.getUsername(), e);
-            simulateProcessing();
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid credentials");
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
         }
-    }
-
-    private void simulateProcessing() {
-        // Simulate TOTP validation to prevent timing attacks
-        try {
-            TimeUnit.MILLISECONDS.sleep(1500);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid credentials");
     }
 }

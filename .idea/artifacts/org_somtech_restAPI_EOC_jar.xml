@@ -1,0 +1,10 @@
+<component name="ArtifactManager">
+  <artifact type="jar" name="org.somtech.restAPI_EOC:jar">
+    <output-path>$PROJECT_DIR$/out/artifacts/org_somtech_restAPI_EOC_jar</output-path>
+    <root id="archive" name="org.somtech.restAPI_EOC.jar">
+      <element id="directory" name="META-INF">
+        <element id="file-copy" path="$PROJECT_DIR$/META-INF/MANIFEST.MF" />
+      </element>
+    </root>
+  </artifact>
+</component>

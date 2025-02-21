@@ -12,16 +12,15 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.somtech.dto.*;
-import org.somtech.model.*;
+import org.somtech.model.entity.*;
+import org.somtech.model.enumerated.AbsenceStatus;
+import org.somtech.model.enumerated.AttendanceStatus;
 import org.somtech.model.request.AbsenceRequest;
 import org.somtech.model.request.PasswordResetRequest;
 import org.somtech.model.request.RoleUpdateRequest;
 import org.somtech.model.request.UsernameUpdateRequest;
 import org.somtech.model.response.PaginatedResponse;
-import org.somtech.repository.AbsenceRequestRepository;
-import org.somtech.repository.AttendanceRepository;
-import org.somtech.repository.MeetingRepository;
-import org.somtech.repository.UserRepository;
+import org.somtech.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,8 +32,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,6 +59,18 @@ public class AdminController {
 
     @Autowired
     private MeetingRepository meetingRepository;
+
+    @Autowired
+    private SubteamRepository subteamRepository;
+
+    @Autowired
+    private SubtaskRepository subtaskRepository;
+
+    @Autowired
+    private SubteamCoLeadRepository subteamCoLeadRepository;
+
+    @Autowired
+    private SubteamMemberRepository subteamMemberRepository;
 
     @Autowired
     private final PasswordEncoder passwordEncoder;
@@ -172,6 +183,10 @@ public class AdminController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .body(Map.of("error", "Cannot delete sysadmin user"));
         }
+        if (user.getId() == 2) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("error", "Cannot delete original admin user"));
+        }
 
         userRepository.delete(user);
         return ResponseEntity.ok().build();
@@ -224,11 +239,14 @@ public class AdminController {
         if (user1.getRole().equals("ROLE_SYSADMIN")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin user");
         }
+        if (user1.getId() == 2) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin user");
+        }
         String newRole = roleUpdateRequest.getNewRole();
-        if (!List.of("USER", "ADMIN").contains(newRole)) {
+        if (!List.of("USER", "ADMIN", "LEAD").contains(newRole)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid role. Valid values: USER, ADMIN"
+                    "Invalid role. Valid values: USER, ADMIN, LEAD"
             );
         }
         return userRepository.findById(id)
@@ -444,6 +462,9 @@ public class AdminController {
         if (user1.getRole().equals("ROLE_SYSADMIN")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin user");
         }
+        if (user1.getId() == 2) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin user");
+        }
         return userRepository.findById(id)
                 .map(user -> {
                     if (userRepository.existsByUsername(request.getNewUsername())) {
@@ -490,6 +511,9 @@ public class AdminController {
         // Check if the user is a sysadmin
         if (user1.getRole().equals("ROLE_SYSADMIN")) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify sysadmin account");
+        }
+        if (user1.getId() == 2) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin account");
         }
         return userRepository.findById(id)
                 .map(user -> {
@@ -655,7 +679,6 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<UserProfileDto> getUserProfile(
-            @Parameter(description = "Username or numeric ID", example = "john_doe or 123")
             @PathVariable String identifier) {
 
         User user = userRepository.findByUsername(identifier)
@@ -669,35 +692,84 @@ public class AdminController {
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        // Reuse existing profile construction logic
         List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
         List<AbsenceRequest> absenceRequests = absenceRequestRepository.findByUser(user);
 
-        return ResponseEntity.ok(buildUserProfileDto(user, attendances, absenceRequests));
+        // New: Get subteam roles and assigned tasks
+        List<Subteam> leadSubteams = subteamRepository.findByLeadId(user.getId());
+        List<SubteamCoLead> coLeadSubteams = subteamCoLeadRepository.findByUserId(user.getId());
+        List<SubteamMember> memberSubteams = subteamMemberRepository.findByUserId(user.getId());
+        List<Subtask> assignedTasks = subtaskRepository.findAllByAssigneeId(user.getId());
+
+        return ResponseEntity.ok(buildUserProfileDto(user, attendances, absenceRequests,
+                leadSubteams, coLeadSubteams, memberSubteams, assignedTasks));
     }
 
     private UserProfileDto buildUserProfileDto(User user,
                                                List<Attendance> attendances,
-                                               List<AbsenceRequest> absenceRequests) {
+                                               List<AbsenceRequest> absenceRequests,
+                                               List<Subteam> leadSubteams,
+                                               List<SubteamCoLead> coLeadSubteams,
+                                               List<SubteamMember> memberSubteams,
+                                               List<Subtask> assignedTasks) {
 
-        // Calculate total points from PRESENT attendances
+        // Existing points calculation
         int totalPoints = attendances.stream()
                 .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
                 .mapToInt(att -> att.getMeeting().getPoints())
                 .sum();
 
-        // Count pending absence requests
         long pendingAbsences = absenceRequests.stream()
                 .filter(ar -> ar.getStatus() == AbsenceStatus.PENDING)
                 .count();
+
+        // Build subteam roles
+        List<UserProfileDto.SubteamRole> subteamRoles = new ArrayList<>();
+
+        leadSubteams.forEach(subteam -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
+                        subteam.getId(),
+                        subteam.getName(),
+                        "LEAD"
+                )));
+
+        coLeadSubteams.forEach(coLead -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
+                        coLead.getSubteam().getId(),
+                        coLead.getSubteam().getName(),
+                        "CO_LEAD"
+                )));
+
+        memberSubteams.forEach(member -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
+                        member.getSubteam().getId(),
+                        member.getSubteam().getName(),
+                        "MEMBER"
+                )));
+
+        // Build assigned tasks
+        List<UserProfileDto.SubtaskInfo> taskInfo = assignedTasks.stream()
+                .map(task -> new UserProfileDto.SubtaskInfo(
+                        task.getId(),
+                        task.getTitle(),
+                        task.getStatus(),
+                        task.getDueDate(),
+                        task.getSubteam().getName(),
+                        task.getCreatedBy().getUsername()
+                ))
+                .toList();
 
         return new UserProfileDto(
                 user.getId(),
                 user.getUsername(),
                 user.getRole(),
                 totalPoints,
-                (int) pendingAbsences,
-                user.isTotpEnabled()
+                pendingAbsences,
+                user.isTotpEnabled(),
+                user.getRealName(),
+                user.getEmail(),
+                subteamRoles,
+                taskInfo
         );
     }
 }

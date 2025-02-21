@@ -11,10 +11,14 @@ import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.RegistrationConfigDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import org.somtech.repository.RegistrationConfigRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import java.time.LocalDateTime;
 
 @RestController
 @Tag(
@@ -25,11 +29,12 @@ import org.springframework.web.bind.annotation.*;
 @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
 public class AdminConfigController {
 
-    private final RegistrationConfig registrationConfig;
+    @Autowired
+    private RegistrationConfigRepository configRepository;
 
     @Autowired
-    public AdminConfigController(RegistrationConfig registrationConfig) {
-        this.registrationConfig = registrationConfig;
+    public AdminConfigController(RegistrationConfigRepository configRepository) {
+        this.configRepository = configRepository;
     }
 
     @PutMapping("/registration")
@@ -69,20 +74,24 @@ public class AdminConfigController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<RegistrationConfigDto> updateRegistrationStatus(
-            @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                    description = "Registration config",
-                    required = true,
-                    content = @Content(
-                            schema = @Schema(implementation = RegistrationConfigDto.class),
-                            examples = @ExampleObject(
-                                    value = "{\"enabled\": true}"
-                            )
-                    )
-            )
-            @RequestBody @Valid RegistrationConfigDto configDto
-    ) {
-        registrationConfig.setEnabled(configDto.isEnabled());
-        return ResponseEntity.ok(new RegistrationConfigDto(registrationConfig.isEnabled()));
+            @RequestBody @Valid RegistrationConfigDto configDto,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        RegistrationConfig config = configRepository.findById(1L)
+                .orElseGet(() -> {
+                    RegistrationConfig newConfig = new RegistrationConfig();
+                    newConfig.setEnabled(configDto.isEnabled());
+                    return configRepository.save(newConfig);
+                });
+
+        // Update logic
+        config.setEnabled(configDto.isEnabled());
+        config.setLastModifiedBy(userDetails.getUsername());
+        config.setLastModifiedTime(System.currentTimeMillis());
+        config.setModifiedAt(LocalDateTime.now());
+
+        RegistrationConfig updated = configRepository.save(config);
+        return ResponseEntity.ok(new RegistrationConfigDto(updated.isEnabled()));
     }
 
     @GetMapping("/registration")
@@ -126,6 +135,8 @@ public class AdminConfigController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<RegistrationConfigDto> getRegistrationStatus() {
-        return ResponseEntity.ok(new RegistrationConfigDto(registrationConfig.isEnabled()));
+        RegistrationConfig config = configRepository.findById(1L)
+                .orElse(new RegistrationConfig()); // Return default if not found
+        return ResponseEntity.ok(new RegistrationConfigDto(config.isEnabled()));
     }
 }

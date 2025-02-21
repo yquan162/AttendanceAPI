@@ -1,4 +1,4 @@
-package org.somtech.model;
+package org.somtech.model.enumerated;
 
 public enum MeetingType {
     GENERAL, SUBTEAM, TEAM_GENERAL, CUSTOM;

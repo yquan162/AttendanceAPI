@@ -16,10 +16,12 @@ import org.somtech.dto.AbsenceRequestDto;
 import org.somtech.dto.AbsenceRequestSubmissionDto;
 import org.somtech.dto.UserProfileDto;
 import org.somtech.dto.AttendanceHistoryDto;
-import org.somtech.model.request.ChangeUsernameRequest;
-import org.somtech.model.request.ChangePasswordRequest;
-import org.somtech.model.request.AbsenceRequest;
+import org.somtech.model.entity.*;
+import org.somtech.model.enumerated.AbsenceStatus;
+import org.somtech.model.enumerated.AttendanceStatus;
+import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
+import org.somtech.repository.*;
 import org.somtech.security.TotpService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,11 +30,6 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.somtech.dto.UnattendedMeetingDto;
-import org.somtech.model.*;
-import org.somtech.repository.AbsenceRequestRepository;
-import org.somtech.repository.AttendanceRepository;
-import org.somtech.repository.MeetingRepository;
-import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
@@ -40,7 +37,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -57,13 +54,25 @@ public class UserController {
     private UserRepository userRepository;
 
     @Autowired
-    private AttendanceRepository attendanceRepository;
-
-    @Autowired
     private AbsenceRequestRepository absenceRequestRepository;
 
     @Autowired
+    private AttendanceRepository attendanceRepository;
+
+    @Autowired
     private MeetingRepository meetingRepository;
+
+    @Autowired
+    private SubteamRepository subteamRepository;
+
+    @Autowired
+    private SubtaskRepository subtaskRepository;
+
+    @Autowired
+    private SubteamCoLeadRepository subteamCoLeadRepository;
+
+    @Autowired
+    private SubteamMemberRepository subteamMemberRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -218,11 +227,17 @@ public class UserController {
         User user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        // Fetch required data for profile construction
         List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
         List<AbsenceRequest> absenceRequests = absenceRequestRepository.findByUser(user);
 
-        return buildUserProfileDto(user, attendances, absenceRequests);
+        // New: Get subteam roles and assigned tasks
+        List<Subteam> leadSubteams = subteamRepository.findByLeadId(user.getId());
+        List<SubteamCoLead> coLeadSubteams = subteamCoLeadRepository.findByUserId(user.getId());
+        List<SubteamMember> memberSubteams = subteamMemberRepository.findByUserId(user.getId());
+        List<Subtask> assignedTasks = subtaskRepository.findAllByAssigneeId(user.getId());
+
+        return buildUserProfileDto(user, attendances, absenceRequests,
+                leadSubteams, coLeadSubteams, memberSubteams, assignedTasks);
     }
 
     @GetMapping("/me/unattended-meetings")
@@ -271,26 +286,69 @@ public class UserController {
 
     private UserProfileDto buildUserProfileDto(User user,
                                                List<Attendance> attendances,
-                                               List<AbsenceRequest> absenceRequests) {
+                                               List<AbsenceRequest> absenceRequests,
+                                               List<Subteam> leadSubteams,
+                                               List<SubteamCoLead> coLeadSubteams,
+                                               List<SubteamMember> memberSubteams,
+                                               List<Subtask> assignedTasks) {
 
-        // Calculate total points from PRESENT attendances
+        // Existing points calculation
         int totalPoints = attendances.stream()
                 .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
                 .mapToInt(att -> att.getMeeting().getPoints())
                 .sum();
 
-        // Count pending absence requests
         long pendingAbsences = absenceRequests.stream()
                 .filter(ar -> ar.getStatus() == AbsenceStatus.PENDING)
                 .count();
+
+        // Build subteam roles
+        List<UserProfileDto.SubteamRole> subteamRoles = new ArrayList<>();
+
+        leadSubteams.forEach(subteam -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
+                        subteam.getId(),
+                        subteam.getName(),
+                        "LEAD"
+                )));
+
+        coLeadSubteams.forEach(coLead -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
+                        coLead.getSubteam().getId(),
+                        coLead.getSubteam().getName(),
+                        "CO_LEAD"
+                )));
+
+        memberSubteams.forEach(member -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
+                        member.getSubteam().getId(),
+                        member.getSubteam().getName(),
+                        "MEMBER"
+                )));
+
+        // Build assigned tasks
+        List<UserProfileDto.SubtaskInfo> taskInfo = assignedTasks.stream()
+                .map(task -> new UserProfileDto.SubtaskInfo(
+                        task.getId(),
+                        task.getTitle(),
+                        task.getStatus(),
+                        task.getDueDate(),
+                        task.getSubteam().getName(),
+                        task.getCreatedBy().getUsername()
+                ))
+                .toList();
 
         return new UserProfileDto(
                 user.getId(),
                 user.getUsername(),
                 user.getRole(),
                 totalPoints,
-                (int) pendingAbsences,
-                user.isTotpEnabled()
+                pendingAbsences,
+                user.isTotpEnabled(),
+                user.getRealName(),
+                user.getEmail(),
+                subteamRoles,
+                taskInfo
         );
     }
     @PutMapping("/me/username")
@@ -493,4 +551,126 @@ public class UserController {
 
         return ResponseEntity.ok(new PaginatedResponse<>(requestsPage, content, null));
     }
+    @PutMapping("/me/real-name")
+    @Operation(
+            summary = "Update real name",
+            description = "Update the authenticated user's real name"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Real name updated successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Not authenticated",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Full authentication is required\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> updateRealName(
+            @Valid @RequestBody UpdateRealNameRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        user.setRealName(request.getRealName());
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
+    }
+    @PutMapping("/me/email")
+    @Operation(
+            summary = "Update email address",
+            description = "Update the authenticated user's email address. Requires current password and TOTP verification."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Email updated successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid request (TOTP verification failed)",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid TOTP code\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Invalid current password",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Current password is incorrect\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Email already in use",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Conflict\", \"message\": \"Email already exists\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> updateEmail(
+            @Valid @RequestBody UpdateEmailRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Check if user has TOTP enabled
+        if (!user.isTotpEnabled()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "TOTP must be enabled to change email"
+            );
+        }
+
+        // Verify TOTP code
+        if (!totpService.validateCode(user.getTotpSecret(), request.getTotpCode())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid TOTP code"
+            );
+        }
+
+        // Verify current password
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Current password is incorrect"
+            );
+        }
+
+        // Check if email is already in use by another user
+        if (userRepository.existsByEmail(request.getEmail()) &&
+                !user.getEmail().equals(request.getEmail())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already exists"
+            );
+        }
+
+        user.setEmail(request.getEmail());
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
+    }
+
 }

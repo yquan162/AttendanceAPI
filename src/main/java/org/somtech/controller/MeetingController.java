@@ -12,7 +12,9 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.somtech.dto.*;
-import org.somtech.model.*;
+import org.somtech.model.entity.Attendance;
+import org.somtech.model.entity.Meeting;
+import org.somtech.model.enumerated.MeetingType;
 import org.somtech.model.request.MeetingRequest;
 import org.somtech.model.request.MeetingStatusRequest;
 import org.somtech.model.response.MeetingResponse;
@@ -29,7 +31,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
@@ -55,7 +56,7 @@ public class MeetingController {
     @Operation(
             summary = "Create new meeting",
             description = "Create meeting with either predefined type or custom type",
-            tags = {"Admin"}
+            tags = {"Meeting"}
     )
     @ApiResponses({
             @ApiResponse(
@@ -169,7 +170,7 @@ public class MeetingController {
     @Operation(
             summary = "List all meetings",
             description = "Retrieve paginated meeting list",
-            tags = {"Admin"},
+            tags = {"Meeting"},
             parameters = {
                     @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
                     @Parameter(name = "size", description = "Items per page", example = "10"),
@@ -212,7 +213,7 @@ public class MeetingController {
     @Operation(
             summary = "Get meeting details",
             description = "Retrieve attendance records and metadata for a specific meeting",
-            tags = {"Admin"}
+            tags = {"Meeting"}
     )
     @ApiResponses({
             @ApiResponse(
@@ -320,7 +321,7 @@ public class MeetingController {
     @Operation(
             summary = "Toggle meeting activity",
             description = "Activate/deactivate a meeting",
-            tags = {"Admin"}
+            tags = {"Meeting"}
     )
     @ApiResponses({
             @ApiResponse(

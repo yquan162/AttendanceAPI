@@ -1,8 +1,13 @@
 package org.somtech.config;
 
+import org.somtech.model.entity.User;
+import org.somtech.repository.UserRepository;
 import org.somtech.security.CustomUserDetailsService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -10,20 +15,47 @@ public class AdminInitializer implements CommandLineRunner {
 
     private final CustomUserDetailsService userDetailsService;
 
+    @Value("${app.sysadmin.password}")
+    private String SYSADMIN_PASSWORD;
+
+    @Value("${app.admin.password}")
+    private String ADMIN_PASSWORD;
+
     @Autowired
-    public AdminInitializer(CustomUserDetailsService userDetailsService) {
+    private UserRepository userRepository;
+
+    private final PasswordEncoder passwordEncoder;
+
+    @Autowired
+    public AdminInitializer(CustomUserDetailsService userDetailsService, PasswordEncoder passwordEncoder) {
         this.userDetailsService = userDetailsService;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
     public void run(String... args) {
-        // Create immutable super admin
+        String sysadminEmail = "sysadmin@example.com";
+        String adminEmail = "admin@example.com";
+
+        // Handle sysadmin user
         if (!userDetailsService.userExists("sysadmin")) {
-            userDetailsService.saveUser("sysadmin", "superpassword", "ROLE_SYSADMIN");
+            userDetailsService.saveUser("sysadmin", SYSADMIN_PASSWORD, "ROLE_SYSADMIN", sysadminEmail);
+        } else {
+            User sysadmin = userRepository.findByUsername("sysadmin").orElseThrow();
+            sysadmin.setEmail(sysadminEmail); // Ensure email is set correctly
+            userRepository.save(sysadmin);
+            userDetailsService.updatePassword("sysadmin", SYSADMIN_PASSWORD);
         }
-        // Create initial admin user if it doesn't exist.
+
+        // Handle admin user
         if (!userDetailsService.userExists("admin")) {
-            userDetailsService.saveUser("admin", "password", "ROLE_ADMIN");
+            userDetailsService.saveUser("admin", ADMIN_PASSWORD, "ROLE_ADMIN", adminEmail);
+        } else {
+            User admin = userRepository.findByUsername("admin").orElseThrow();
+            admin.setEmail(adminEmail); // Ensure email is set correctly
+            userRepository.save(admin);
+            userDetailsService.updatePassword("admin", ADMIN_PASSWORD);
         }
     }
+
 }
