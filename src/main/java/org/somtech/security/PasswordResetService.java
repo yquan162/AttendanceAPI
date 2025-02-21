@@ -41,8 +41,13 @@ public class PasswordResetService {
         }
 
         userRepository.findByUsername(username)
-                .ifPresentOrElse(user -> processValidUser(user, totpCode, newPassword),
-                        () -> simulateProcessing());
+                .ifPresentOrElse(
+                        user -> processValidUser(user, totpCode, newPassword),
+                        () -> {
+                            logger.debug("Password reset attempted for non-existent user: {}", username);
+                            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+                        }
+                );
     }
 
     private void processValidUser(User user, String totpCode, String newPassword) {
@@ -73,22 +78,11 @@ public class PasswordResetService {
         }
         catch(ResponseStatusException rse){
             logger.error("Password reset failed for user: {}", user.getUsername(), rse);
-            simulateProcessing();
             throw rse;
         }
         catch (Exception e) {
             logger.error("Password reset failed for user: {}", user.getUsername(), e);
-            simulateProcessing();
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error");
-        }
-    }
-
-    private void simulateProcessing() {
-        // Simulate TOTP validation to prevent timing attacks
-        try {
-            TimeUnit.MILLISECONDS.sleep(1500);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
         }
     }
 }

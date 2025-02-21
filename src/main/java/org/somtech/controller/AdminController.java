@@ -32,7 +32,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -244,10 +243,10 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin user");
         }
         String newRole = roleUpdateRequest.getNewRole();
-        if (!List.of("USER", "ADMIN").contains(newRole)) {
+        if (!List.of("USER", "ADMIN", "LEAD").contains(newRole)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid role. Valid values: USER, ADMIN"
+                    "Invalid role. Valid values: USER, ADMIN, LEAD"
             );
         }
         return userRepository.findById(id)
