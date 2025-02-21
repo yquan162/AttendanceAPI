@@ -219,7 +219,7 @@ public class SubtaskController {
                     description = "Subtask or user not found"
             )
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
     @PutMapping("/api/tasks/{taskId}/assign")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubtaskResponse> assignUsers(
@@ -251,7 +251,7 @@ public class SubtaskController {
 
     @DeleteMapping("/api/tasks/{taskId}")
     @Operation(summary = "Delete subtask")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<Void> deleteSubtask(@PathVariable Long taskId) {
         if (!subtaskRepository.existsById(taskId)) {
