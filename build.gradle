@@ -2,11 +2,11 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '3.4.2'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'com.gorylenko.gradle-git-properties' version '2.4.1'
+    id 'org.ajoberstar.grgit' version '5.0.0'
 }
 
 group = 'org.somtech'
-version = '1.0-SNAPSHOT'
+version = '0.3.7-SNAPSHOT'
 
 ext {
     flywayVersion = '10.11.0'  // Minimum version supporting PostgreSQL 17
@@ -73,44 +73,43 @@ test {
 
 bootJar {
     mainClass = 'org.somtech.App'
+    archiveBaseName = 'AttendanceAPI'
     // Exclude application.properties from the JAR
     exclude 'application.properties'
 }
-
-processResources {
-    filesMatching('application.properties') {
-        expand(
-                gitCommit: {
-                    try {
-                        return 'git rev-parse --short HEAD'.execute().text.trim()
-                    } catch (Exception e) {
-                        return 'unknown'
-                    }
-                }(),
-                gitCommitTime: {
-                    try {
-                        return 'git log -1 --format=%cd --date=format:"%Y-%m-%d %H:%M:%S"'.execute().text.trim()
-                    } catch (Exception e) {
-                        return 'unknown time'
-                    }
-                }()
-        )
+// Get Git information (commit and branch)
+def getGitCommit = {
+    try {
+        return grgit.head().id
+    } catch (Exception e) {
+        logger.error('Could not retrieve Git commit', e)
+        return 'unknown'
     }
 }
 
-/*jar {
-    duplicatesStrategy(DuplicatesStrategy.EXCLUDE)
-    manifest {
-        attributes(
-                'Main-Class': 'org.somtech.App'
-        )
-    }
-    from {
-        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
-    }
-    from('src/main/resources') {
-        include 'application.properties'z
+def getGitBranch = {
+    try {
+        return grgit.branch.current.name
+    } catch (Exception e) {
+        logger.error('Could not retrieve Git branch', e)
+        return 'unknown'
     }
 }
 
- */
+// Generate build-info.properties
+task generateBuildInfo {
+    doLast {
+        def resourcesDir = sourceSets.main.output.resourcesDir
+        resourcesDir.mkdirs()
+        def buildInfoFile = new File(resourcesDir, 'build-info.properties')
+        def props = new Properties()
+        props.setProperty('build.version', project.version)
+        props.setProperty('build.time', new Date().format("yyyy-MM-dd'T'HH:mm:ssZ"))
+        props.setProperty('git.commit', getGitCommit())
+        props.setProperty('git.branch', getGitBranch())
+        props.store(buildInfoFile.newWriter(), null)
+    }
+}
+
+// Ensure the task runs during resource processing
+processResources.dependsOn generateBuildInfo

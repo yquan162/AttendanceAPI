@@ -4,14 +4,19 @@ package org.somtech;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.somtech.ui.SetupWizard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.context.ApplicationListener;
 import org.springframework.context.event.ContextRefreshedEvent;
+import org.springframework.core.env.Environment;
+import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
 
 @SpringBootApplication
 @EntityScan(basePackages = {"org.somtech.model", "org.somtech.config"})
@@ -20,12 +25,6 @@ public class App implements ApplicationListener<ContextRefreshedEvent> {
 
     @Value("${server.port:8080}")
     private int serverPort;
-
-    @Value("${git.commit:unknown}")
-    private String gitCommit;
-
-    @Value("${git.commit.time:unknown}")
-    private String gitCommitTime;
 
     public static void main(String[] args) {
         try {
@@ -44,8 +43,27 @@ public class App implements ApplicationListener<ContextRefreshedEvent> {
 
     @Override
     public void onApplicationEvent(ContextRefreshedEvent event) {
-        log.info("Application started on port: {}", serverPort);
-        log.info("Built from git commit: {} ({})", gitCommit, gitCommitTime);
-    }
+        try {
+            // Load build-info.properties
+            ClassPathResource resource = new ClassPathResource("build-info.properties");
+            Properties buildProps = new Properties();
+            try (InputStream input = resource.getInputStream()) {
+                buildProps.load(input);
+            }
 
+            // Get build info with fallbacks
+            String version = buildProps.getProperty("build.version", "development");
+            String buildTime = buildProps.getProperty("build.time", "unknown");
+            String gitCommit = buildProps.getProperty("git.commit", "unknown");
+            String gitBranch = buildProps.getProperty("git.branch", "unknown");
+
+            log.info("Application started on port: {}", serverPort);
+            log.info("Version: {} (Build Time: {})", version, buildTime);
+            log.info("Git Commit: {} (Branch: {})", gitCommit, gitBranch);
+        } catch (IOException e) {
+            log.warn("Could not load build information", e);
+            log.info("Application started on port: {}", serverPort);
+            log.info("Version: development (Build Time: unknown)");
+        }
+    }
 }

@@ -60,10 +60,6 @@ public class SetupWizard {
             
             # Server
             server.port=8080
-            
-            # Details
-            git.commit=${gitCommit}
-            git.commit.time=${gitCommitTime}
             """;
 
     public static void runSetupIfNeeded() throws IOException {
