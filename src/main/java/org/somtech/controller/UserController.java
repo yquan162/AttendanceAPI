@@ -19,9 +19,7 @@ import org.somtech.dto.AttendanceHistoryDto;
 import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.AbsenceStatus;
 import org.somtech.model.enumerated.AttendanceStatus;
-import org.somtech.model.request.ChangeUsernameRequest;
-import org.somtech.model.request.ChangePasswordRequest;
-import org.somtech.model.request.AbsenceRequest;
+import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
 import org.somtech.security.TotpService;
@@ -345,8 +343,10 @@ public class UserController {
                 user.getUsername(),
                 user.getRole(),
                 totalPoints,
-                (int) pendingAbsences,
+                pendingAbsences,
                 user.isTotpEnabled(),
+                user.getRealName(),
+                user.getEmail(),
                 subteamRoles,
                 taskInfo
         );
@@ -551,4 +551,126 @@ public class UserController {
 
         return ResponseEntity.ok(new PaginatedResponse<>(requestsPage, content, null));
     }
+    @PutMapping("/me/real-name")
+    @Operation(
+            summary = "Update real name",
+            description = "Update the authenticated user's real name"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Real name updated successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Not authenticated",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Full authentication is required\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> updateRealName(
+            @Valid @RequestBody UpdateRealNameRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        user.setRealName(request.getRealName());
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
+    }
+    @PutMapping("/me/email")
+    @Operation(
+            summary = "Update email address",
+            description = "Update the authenticated user's email address. Requires current password and TOTP verification."
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Email updated successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid request (TOTP verification failed)",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid TOTP code\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Invalid current password",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Current password is incorrect\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Email already in use",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Conflict\", \"message\": \"Email already exists\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> updateEmail(
+            @Valid @RequestBody UpdateEmailRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Check if user has TOTP enabled
+        if (!user.isTotpEnabled()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "TOTP must be enabled to change email"
+            );
+        }
+
+        // Verify TOTP code
+        if (!totpService.validateCode(user.getTotpSecret(), request.getTotpCode())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid TOTP code"
+            );
+        }
+
+        // Verify current password
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Current password is incorrect"
+            );
+        }
+
+        // Check if email is already in use by another user
+        if (userRepository.existsByEmail(request.getEmail()) &&
+                !user.getEmail().equals(request.getEmail())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already exists"
+            );
+        }
+
+        user.setEmail(request.getEmail());
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
+    }
+
 }

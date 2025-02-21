@@ -43,12 +43,22 @@ public class User {
     @OneToMany(mappedBy = "user")
     private Set<SubteamMember> memberSubteams = new HashSet<>();
 
+    @Column(name = "real_name")
+    private String realName = "";
+
+    @Column(nullable = false, unique = true)
+    private String email = "";
+
     // Constructor for basic user creation
     public User(String username, String password, String role) {
         this.username = username;
         this.password = password;
         this.role = role;
     }
+    public String getRealName() { return realName; }
+    public void setRealName(String realName) { this.realName = realName; }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
 
     public boolean isSysAdmin() {
         return "ROLE_SYSADMIN".equals(this.role);

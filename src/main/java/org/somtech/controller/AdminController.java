@@ -764,8 +764,10 @@ public class AdminController {
                 user.getUsername(),
                 user.getRole(),
                 totalPoints,
-                (int) pendingAbsences,
+                pendingAbsences,
                 user.isTotpEnabled(),
+                user.getRealName(),
+                user.getEmail(),
                 subteamRoles,
                 taskInfo
         );

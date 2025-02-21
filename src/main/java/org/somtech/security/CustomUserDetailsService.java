@@ -32,8 +32,12 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .build();
     }
 
-    public User saveUser(String username, String password, String role) {
-        User user = new User(username, passwordEncoder.encode(password), role);
+    public User saveUser(String username, String password, String role, String email) {
+        User user = new User();
+        user.setUsername(username);
+        user.setPassword(passwordEncoder.encode(password));
+        user.setRole(role);
+        user.setEmail(email);
         return userRepository.save(user);
     }
 

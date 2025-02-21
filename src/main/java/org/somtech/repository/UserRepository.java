@@ -19,4 +19,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
             type = EntityGraph.EntityGraphType.FETCH
     )
     boolean existsByUsername(String username);
+    boolean existsByEmail(String email);
+    @EntityGraph(
+            value = "User.profile",
+            type = EntityGraph.EntityGraphType.FETCH
+    )
+    Optional<User> findByEmail(String email);
 }

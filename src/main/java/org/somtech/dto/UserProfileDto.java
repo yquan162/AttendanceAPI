@@ -13,8 +13,10 @@ public class UserProfileDto {
     private String username;
     private String role;
     private int totalPoints;
-    private int pendingAbsences;
+    private long pendingAbsences;
     private boolean totpEnabled;
+    private String realName;
+    private String email;
 
     // New subteam-related fields
     private List<SubteamRole> subteamRoles;
@@ -37,8 +39,8 @@ public class UserProfileDto {
 
     // Updated constructor
     public UserProfileDto(Long id, String username, String role,
-                          int totalPoints, int pendingAbsences, boolean totpEnabled,
-                          List<SubteamRole> subteamRoles, List<SubtaskInfo> assignedTasks) {
+                          int totalPoints, long pendingAbsences, boolean totpEnabled, String realName,
+                          String email, List<SubteamRole> subteamRoles, List<SubtaskInfo> assignedTasks) {
         this.id = id;
         this.username = username;
         this.role = role;
@@ -47,5 +49,7 @@ public class UserProfileDto {
         this.totpEnabled = totpEnabled;
         this.subteamRoles = subteamRoles;
         this.assignedTasks = assignedTasks;
+        this.realName = realName;
+        this.email = email;
     }
 }
