@@ -8,6 +8,14 @@ import java.util.Set;
 
 @Entity
 @Table(name = "users")
+@NamedEntityGraph(
+        name = "User.profile",
+        attributeNodes = {
+                @NamedAttributeNode("leadingSubteams"),
+                @NamedAttributeNode("coLeadingSubteams"),
+                @NamedAttributeNode("memberSubteams"),
+        }
+)
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

@@ -16,10 +16,7 @@ import org.somtech.dto.AbsenceRequestDto;
 import org.somtech.dto.AbsenceRequestSubmissionDto;
 import org.somtech.dto.UserProfileDto;
 import org.somtech.dto.AttendanceHistoryDto;
-import org.somtech.model.entity.Subtask;
-import org.somtech.model.entity.User;
-import org.somtech.model.entity.Meeting;
-import org.somtech.model.entity.Attendance;
+import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.AbsenceStatus;
 import org.somtech.model.enumerated.AttendanceStatus;
 import org.somtech.model.request.ChangeUsernameRequest;
@@ -59,16 +56,25 @@ public class UserController {
     private UserRepository userRepository;
 
     @Autowired
+    private AbsenceRequestRepository absenceRequestRepository;
+
+    @Autowired
     private AttendanceRepository attendanceRepository;
 
     @Autowired
-    private AbsenceRequestRepository absenceRequestRepository;
+    private MeetingRepository meetingRepository;
+
+    @Autowired
+    private SubteamRepository subteamRepository;
 
     @Autowired
     private SubtaskRepository subtaskRepository;
 
     @Autowired
-    private MeetingRepository meetingRepository;
+    private SubteamCoLeadRepository subteamCoLeadRepository;
+
+    @Autowired
+    private SubteamMemberRepository subteamMemberRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -223,11 +229,17 @@ public class UserController {
         User user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        // Fetch required data for profile construction
         List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
         List<AbsenceRequest> absenceRequests = absenceRequestRepository.findByUser(user);
 
-        return buildUserProfileDto(user, attendances, absenceRequests);
+        // New: Get subteam roles and assigned tasks
+        List<Subteam> leadSubteams = subteamRepository.findByLeadId(user.getId());
+        List<SubteamCoLead> coLeadSubteams = subteamCoLeadRepository.findByUserId(user.getId());
+        List<SubteamMember> memberSubteams = subteamMemberRepository.findByUserId(user.getId());
+        List<Subtask> assignedTasks = subtaskRepository.findAllByAssigneeId(user.getId());
+
+        return buildUserProfileDto(user, attendances, absenceRequests,
+                leadSubteams, coLeadSubteams, memberSubteams, assignedTasks);
     }
 
     @GetMapping("/me/unattended-meetings")
@@ -276,56 +288,47 @@ public class UserController {
 
     private UserProfileDto buildUserProfileDto(User user,
                                                List<Attendance> attendances,
-                                               List<AbsenceRequest> absenceRequests) {
+                                               List<AbsenceRequest> absenceRequests,
+                                               List<Subteam> leadSubteams,
+                                               List<SubteamCoLead> coLeadSubteams,
+                                               List<SubteamMember> memberSubteams,
+                                               List<Subtask> assignedTasks) {
 
-        // Calculate total points from PRESENT attendances
+        // Existing points calculation
         int totalPoints = attendances.stream()
                 .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
                 .mapToInt(att -> att.getMeeting().getPoints())
                 .sum();
 
-        // Count pending absence requests
         long pendingAbsences = absenceRequests.stream()
                 .filter(ar -> ar.getStatus() == AbsenceStatus.PENDING)
                 .count();
 
-        // Build subteam roles list
+        // Build subteam roles
         List<UserProfileDto.SubteamRole> subteamRoles = new ArrayList<>();
 
-        // Add roles where user is lead
-        user.getLeadingSubteams().forEach(subteam ->
-                subteamRoles.add(new UserProfileDto.SubteamRole(
+        leadSubteams.forEach(subteam -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
                         subteam.getId(),
                         subteam.getName(),
                         "LEAD"
-                ))
-        );
+                )));
 
-        // Add roles where user is co-lead
-        user.getCoLeadingSubteams().forEach(coLead ->
-                subteamRoles.add(new UserProfileDto.SubteamRole(
+        coLeadSubteams.forEach(coLead -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
                         coLead.getSubteam().getId(),
                         coLead.getSubteam().getName(),
                         "CO_LEAD"
-                ))
-        );
+                )));
 
-        // Add roles where user is member
-        user.getMemberSubteams().forEach(member ->
-                subteamRoles.add(new UserProfileDto.SubteamRole(
+        memberSubteams.forEach(member -> subteamRoles.add(
+                new UserProfileDto.SubteamRole(
                         member.getSubteam().getId(),
                         member.getSubteam().getName(),
                         "MEMBER"
-                ))
-        );
+                )));
 
-        // Get assigned tasks using the new method
-        // Using PageRequest.of(0, Integer.MAX_VALUE) to get all tasks
-        // Note: In a production environment, you might want to limit this or implement pagination
-        List<Subtask> assignedTasks = subtaskRepository
-                .findByAssigneeId(user.getId(), PageRequest.of(0, Integer.MAX_VALUE))
-                .getContent();
-
+        // Build assigned tasks
         List<UserProfileDto.SubtaskInfo> taskInfo = assignedTasks.stream()
                 .map(task -> new UserProfileDto.SubtaskInfo(
                         task.getId(),
@@ -335,7 +338,7 @@ public class UserController {
                         task.getSubteam().getName(),
                         task.getCreatedBy().getUsername()
                 ))
-                .collect(Collectors.toList());
+                .toList();
 
         return new UserProfileDto(
                 user.getId(),

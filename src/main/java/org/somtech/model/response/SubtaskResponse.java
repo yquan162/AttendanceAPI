@@ -4,6 +4,8 @@ import org.somtech.model.entity.Subtask;
 import org.somtech.model.entity.SubtaskAssignee;
 import org.somtech.model.enumerated.SubtaskStatus;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -33,7 +35,8 @@ public record SubtaskResponse(
                 subtask.getStatus(),
                 subtask.getDueDate(),
                 subtask.getSubteam().getName(),
-                subtask.getSubtaskAssignees().stream()
+                // Create a copy of the collection to avoid ConcurrentModificationException
+                Collections.synchronizedList(new ArrayList<>(subtask.getSubtaskAssignees())).stream()
                         .map(sa -> new AssigneeInfo(
                                 sa.getAssignee().getId(),
                                 sa.getAssignee().getUsername(),
