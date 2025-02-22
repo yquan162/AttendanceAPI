@@ -159,11 +159,14 @@ public class AuthController {
         if (customUserDetailsService.userExists(request.getUsername())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username exists");
         }
-
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+        }
         User savedUser = customUserDetailsService.saveUser(
                 request.getUsername(),
                 request.getPassword(),
-                "ROLE_USER"
+                "ROLE_USER",
+                request.getEmail()
         );
 
         return ResponseEntity.ok(new UserDto(

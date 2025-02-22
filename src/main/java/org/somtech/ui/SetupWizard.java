@@ -42,7 +42,7 @@ public class SetupWizard {
             
             # OpenAPI Configuration
             app.openapi.title=Attendance System API
-            app.openapi.version=0.3.4
+            app.openapi.version=0.3.10
             app.openapi.description=API documentation for Attendance System
             
             # Database

@@ -14,9 +14,7 @@ import org.somtech.model.entity.Subtask;
 import org.somtech.model.entity.SubtaskAssigneeId;
 import org.somtech.model.entity.Subteam;
 import org.somtech.model.entity.User;
-import org.somtech.model.entity.SubtaskAssignee;
 import org.somtech.model.enumerated.SubtaskStatus;
-import org.somtech.model.request.AssignSubtaskRequest;
 import org.somtech.model.request.SubtaskRequest;
 import org.somtech.model.request.UpdateSubtaskStatusRequest;
 import org.somtech.model.response.PaginatedResponse;
@@ -38,15 +36,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @RestController
 @Tag(name = "Subtask", description = "Subtask management operations")
-@PreAuthorize("isAuthenticated()")
+@PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
 public class SubtaskController {
 
     private final SubtaskRepository subtaskRepository;
@@ -171,6 +166,7 @@ public class SubtaskController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getSubtasksBySubteam(
             @Parameter(description = "Subteam ID", example = "1")
             @PathVariable Long subteamId,
@@ -223,7 +219,7 @@ public class SubtaskController {
                     description = "Subtask or user not found"
             )
     })
-    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
     @PutMapping("/api/tasks/{taskId}/assign")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubtaskResponse> assignUsers(
@@ -255,7 +251,7 @@ public class SubtaskController {
 
     @DeleteMapping("/api/tasks/{taskId}")
     @Operation(summary = "Delete subtask")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<Void> deleteSubtask(@PathVariable Long taskId) {
         if (!subtaskRepository.existsById(taskId)) {
@@ -268,6 +264,7 @@ public class SubtaskController {
     @GetMapping("/api/tasks/{taskId}")
     @Operation(summary = "Get subtask details")
     @SecurityRequirement(name = "Bearer Authentication")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<SubtaskResponse> getSubtask(@PathVariable Long taskId) {
         Subtask subtask = subtaskRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found"));
@@ -276,6 +273,7 @@ public class SubtaskController {
     @GetMapping("/api/tasks/assigned-to-me")
     @Operation(summary = "Get tasks assigned to current user (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getMyTasks(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam(defaultValue = "0") int page,

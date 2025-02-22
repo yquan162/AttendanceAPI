@@ -32,7 +32,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -244,10 +243,10 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin user");
         }
         String newRole = roleUpdateRequest.getNewRole();
-        if (!List.of("USER", "ADMIN").contains(newRole)) {
+        if (!List.of("USER", "ADMIN", "LEAD").contains(newRole)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid role. Valid values: USER, ADMIN"
+                    "Invalid role. Valid values: USER, ADMIN, LEAD"
             );
         }
         return userRepository.findById(id)
@@ -765,83 +764,10 @@ public class AdminController {
                 user.getUsername(),
                 user.getRole(),
                 totalPoints,
-                (int) pendingAbsences,
+                pendingAbsences,
                 user.isTotpEnabled(),
-                subteamRoles,
-                taskInfo
-        );
-    }
-
-    private UserProfileDto buildUserProfileDto(User user,
-                                               List<Attendance> attendances,
-                                               List<AbsenceRequest> absenceRequests) {
-
-        // Calculate total points from PRESENT attendances
-        int totalPoints = attendances.stream()
-                .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
-                .mapToInt(att -> att.getMeeting().getPoints())
-                .sum();
-
-        // Count pending absence requests
-        long pendingAbsences = absenceRequests.stream()
-                .filter(ar -> ar.getStatus() == AbsenceStatus.PENDING)
-                .count();
-
-        // Build subteam roles list
-        List<UserProfileDto.SubteamRole> subteamRoles = new ArrayList<>();
-
-        // Add roles where user is lead
-        user.getLeadingSubteams().forEach(subteam ->
-                subteamRoles.add(new UserProfileDto.SubteamRole(
-                        subteam.getId(),
-                        subteam.getName(),
-                        "LEAD"
-                ))
-        );
-
-        // Add roles where user is co-lead
-        user.getCoLeadingSubteams().forEach(coLead ->
-                subteamRoles.add(new UserProfileDto.SubteamRole(
-                        coLead.getSubteam().getId(),
-                        coLead.getSubteam().getName(),
-                        "CO_LEAD"
-                ))
-        );
-
-        // Add roles where user is member
-        user.getMemberSubteams().forEach(member ->
-                subteamRoles.add(new UserProfileDto.SubteamRole(
-                        member.getSubteam().getId(),
-                        member.getSubteam().getName(),
-                        "MEMBER"
-                ))
-        );
-
-        // Get assigned tasks using the new method
-        // Using PageRequest.of(0, Integer.MAX_VALUE) to get all tasks
-        // Note: In a production environment, you might want to limit this or implement pagination
-        List<Subtask> assignedTasks = subtaskRepository
-                .findByAssigneeId(user.getId(), PageRequest.of(0, Integer.MAX_VALUE))
-                .getContent();
-
-        List<UserProfileDto.SubtaskInfo> taskInfo = assignedTasks.stream()
-                .map(task -> new UserProfileDto.SubtaskInfo(
-                        task.getId(),
-                        task.getTitle(),
-                        task.getStatus(),
-                        task.getDueDate(),
-                        task.getSubteam().getName(),
-                        task.getCreatedBy().getUsername()
-                ))
-                .collect(Collectors.toList());
-
-        return new UserProfileDto(
-                user.getId(),
-                user.getUsername(),
-                user.getRole(),
-                totalPoints,
-                (int) pendingAbsences,
-                user.isTotpEnabled(),
+                user.getRealName(),
+                user.getEmail(),
                 subteamRoles,
                 taskInfo
         );

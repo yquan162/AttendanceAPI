@@ -87,8 +87,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/admin/users/**").hasAnyRole("ADMIN", "SYSADMIN")
                         .requestMatchers("/api/admin/config/**").hasAnyRole("ADMIN", "SYSADMIN")
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SYSADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/subteams").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/subteams/**").hasAnyRole("ADMIN", "SYSADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/subteams").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
+                        .requestMatchers(HttpMethod.PUT, "/api/subteams/**").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
                         .requestMatchers("/api/subteams/{subteamId}/tasks/**").authenticated()
                         .requestMatchers(
                                 "/api/auth/totp/setup",
