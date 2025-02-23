@@ -34,7 +34,9 @@ public class UserProfileDto {
             SubtaskStatus status,
             LocalDateTime dueDate,
             String subteamName,
-            String assignedBy
+            String assignedBy,
+            String assignedByName,
+            String assignedByEmail
     ) {}
 
     // Updated constructor

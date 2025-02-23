@@ -334,7 +334,9 @@ public class UserController {
                         task.getStatus(),
                         task.getDueDate(),
                         task.getSubteam().getName(),
-                        task.getCreatedBy().getUsername()
+                        task.getCreatedBy().getUsername(),
+                        task.getCreatedBy().getRealName(),
+                        task.getCreatedBy().getEmail()
                 ))
                 .toList();
 

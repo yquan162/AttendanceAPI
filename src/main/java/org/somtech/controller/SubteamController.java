@@ -92,7 +92,9 @@ public class SubteamController {
                             .stream()
                             .map(c -> new SubteamResponse.UserInfo(
                                     c.getUser().getId(),
-                                    c.getUser().getUsername()))
+                                    c.getUser().getUsername(),
+                                    c.getUser().getRealName(),
+                                    c.getUser().getEmail()))
                             .toList();
 
                     // Get members for each subteam
@@ -100,7 +102,9 @@ public class SubteamController {
                             .findBySubteamId(subteam.getId(), PageRequest.of(0, 10))
                             .map(m -> new SubteamResponse.UserInfo(
                                     m.getUser().getId(),
-                                    m.getUser().getUsername()));
+                                    m.getUser().getUsername(),
+                                    m.getUser().getRealName(),
+                                    m.getUser().getEmail()));
 
                     return new SubteamResponse(subteam, coLeads, members);
                 })
@@ -125,7 +129,9 @@ public class SubteamController {
                 .stream()
                 .map(c -> new SubteamResponse.UserInfo(
                         c.getUser().getId(),
-                        c.getUser().getUsername()))
+                        c.getUser().getUsername(),
+                        c.getUser().getRealName(),
+                        c.getUser().getEmail()))
                 .collect(Collectors.toList());
 
         // Get members using a separate query
@@ -133,7 +139,9 @@ public class SubteamController {
                 .findBySubteamId(id, PageRequest.of(0, 10))
                 .map(m -> new SubteamResponse.UserInfo(
                         m.getUser().getId(),
-                        m.getUser().getUsername()));
+                        m.getUser().getUsername(),
+                        m.getUser().getRealName(),
+                        m.getUser().getEmail()));
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -155,7 +163,9 @@ public class SubteamController {
                 .stream()
                 .map(c -> new SubteamResponse.UserInfo(
                         c.getUser().getId(),
-                        c.getUser().getUsername()))
+                        c.getUser().getUsername(),
+                        c.getUser().getRealName(),
+                        c.getUser().getEmail()))
                 .toList();
 
         // Get members
@@ -163,7 +173,9 @@ public class SubteamController {
                 .findBySubteamId(subteamId, PageRequest.of(0, 10))
                 .map(m -> new SubteamResponse.UserInfo(
                         m.getUser().getId(),
-                        m.getUser().getUsername()));
+                        m.getUser().getUsername(),
+                        m.getUser().getRealName(),
+                        m.getUser().getEmail()));
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -276,7 +288,9 @@ public class SubteamController {
                 .stream()
                 .map(c -> new SubteamResponse.UserInfo(
                         c.getUser().getId(),
-                        c.getUser().getUsername()))
+                        c.getUser().getUsername(),
+                        c.getUser().getRealName(),
+                        c.getUser().getEmail()))
                 .toList();
 
         // Get members
@@ -284,7 +298,9 @@ public class SubteamController {
                 .findBySubteamId(subteamId, PageRequest.of(0, 10))
                 .map(m -> new SubteamResponse.UserInfo(
                         m.getUser().getId(),
-                        m.getUser().getUsername()));
+                        m.getUser().getUsername(),
+                        m.getUser().getRealName(),
+                        m.getUser().getEmail()));
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -306,7 +322,9 @@ public class SubteamController {
                 .stream()
                 .map(c -> new SubteamResponse.UserInfo(
                         c.getUser().getId(),
-                        c.getUser().getUsername()))
+                        c.getUser().getUsername(),
+                        c.getUser().getRealName(),
+                        c.getUser().getEmail()))
                 .toList();
 
         // Get updated members
@@ -314,7 +332,9 @@ public class SubteamController {
                 .findBySubteamId(subteamId, PageRequest.of(0, 10))
                 .map(m -> new SubteamResponse.UserInfo(
                         m.getUser().getId(),
-                        m.getUser().getUsername()));
+                        m.getUser().getUsername(),
+                        m.getUser().getRealName(),
+                        m.getUser().getEmail()));
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -335,7 +355,9 @@ public class SubteamController {
                 .stream()
                 .map(c -> new SubteamResponse.UserInfo(
                         c.getUser().getId(),
-                        c.getUser().getUsername()))
+                        c.getUser().getUsername(),
+                        c.getUser().getRealName(),
+                        c.getUser().getEmail()))
                 .toList();
 
         // Get members
@@ -343,7 +365,9 @@ public class SubteamController {
                 .findBySubteamId(subteamId, PageRequest.of(0, 10))
                 .map(m -> new SubteamResponse.UserInfo(
                         m.getUser().getId(),
-                        m.getUser().getUsername()));
+                        m.getUser().getUsername(),
+                        m.getUser().getRealName(),
+                        m.getUser().getEmail()));
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -366,7 +390,9 @@ public class SubteamController {
                 .stream()
                 .map(c -> new SubteamResponse.UserInfo(
                         c.getUser().getId(),
-                        c.getUser().getUsername()))
+                        c.getUser().getUsername(),
+                        c.getUser().getRealName(),
+                        c.getUser().getEmail()))
                 .toList();
 
         // Get members
@@ -374,7 +400,9 @@ public class SubteamController {
                 .findBySubteamId(subteamId, PageRequest.of(0, 10))
                 .map(m -> new SubteamResponse.UserInfo(
                         m.getUser().getId(),
-                        m.getUser().getUsername()));
+                        m.getUser().getUsername(),
+                        m.getUser().getRealName(),
+                        m.getUser().getEmail()));
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -396,7 +424,9 @@ public class SubteamController {
                 .stream()
                 .map(c -> new SubteamResponse.UserInfo(
                         c.getUser().getId(),
-                        c.getUser().getUsername()))
+                        c.getUser().getUsername(),
+                        c.getUser().getRealName(),
+                        c.getUser().getEmail()))
                 .toList();
 
         // Get updated members
@@ -404,7 +434,9 @@ public class SubteamController {
                 .findBySubteamId(subteamId, PageRequest.of(0, 10))
                 .map(m -> new SubteamResponse.UserInfo(
                         m.getUser().getId(),
-                        m.getUser().getUsername()));
+                        m.getUser().getUsername(),
+                        m.getUser().getRealName(),
+                        m.getUser().getEmail()));
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }

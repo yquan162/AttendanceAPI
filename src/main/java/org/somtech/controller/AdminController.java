@@ -15,10 +15,7 @@ import org.somtech.dto.*;
 import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.AbsenceStatus;
 import org.somtech.model.enumerated.AttendanceStatus;
-import org.somtech.model.request.AbsenceRequest;
-import org.somtech.model.request.PasswordResetRequest;
-import org.somtech.model.request.RoleUpdateRequest;
-import org.somtech.model.request.UsernameUpdateRequest;
+import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -523,6 +520,69 @@ public class AdminController {
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
+    @PutMapping("/users/{id}/email")
+    @Operation(
+            summary = "Update user email",
+            description = "Update any user's email (Admin only, no TOTP required)",
+            tags = {"Admin"}
+    )
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> updateUserEmail(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateEmailRequest request) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Prevent modification of protected accounts
+        if (user.isSysAdmin() || user.getId() == 2) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Cannot modify protected account"
+            );
+        }
+
+        // Check if email is already in use by another user
+        if (userRepository.existsByEmail(request.getEmail()) &&
+                !user.getEmail().equals(request.getEmail())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already exists"
+            );
+        }
+
+        user.setEmail(request.getEmail());
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
+    }
+    @PutMapping("/users/{id}/real-name")
+    @Operation(
+            summary = "Update user real name",
+            description = "Update any user's real name (Admin only)",
+            tags = {"Admin"}
+    )
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> updateUserRealName(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateRealNameRequest request) {
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Prevent modification of protected accounts
+        if (user.isSysAdmin() || user.getId() == 2) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Cannot modify protected account"
+            );
+        }
+
+        user.setRealName(request.getRealName());
+        userRepository.save(user);
+
+        return ResponseEntity.ok().build();
+    }
     @DeleteMapping("/attendance/{username}/{meetingToken}")
     @Operation(
             summary = "Remove attendance record",
@@ -755,7 +815,9 @@ public class AdminController {
                         task.getStatus(),
                         task.getDueDate(),
                         task.getSubteam().getName(),
-                        task.getCreatedBy().getUsername()
+                        task.getCreatedBy().getUsername(),
+                        task.getCreatedBy().getRealName(),
+                        task.getCreatedBy().getEmail()
                 ))
                 .toList();
 

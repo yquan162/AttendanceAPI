@@ -18,7 +18,9 @@ public record SubteamResponse(
 ) {
     public record UserInfo(
             Long id,
-            String username
+            String username,
+            String realName,
+            String email
     ) {}
 
     public SubteamResponse(Subteam subteam, List<UserInfo> coLeads, Page<UserInfo> members) {
@@ -27,7 +29,7 @@ public record SubteamResponse(
                 subteam.getName(),
                 subteam.getDescription(),
                 subteam.getLead() != null ?
-                        new UserInfo(subteam.getLead().getId(), subteam.getLead().getUsername()) : null,
+                        new UserInfo(subteam.getLead().getId(), subteam.getLead().getUsername(), subteam.getLead().getRealName(), subteam.getLead().getEmail()) : null,
                 coLeads,
                 members
         );

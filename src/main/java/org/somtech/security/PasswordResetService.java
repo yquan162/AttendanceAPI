@@ -53,7 +53,7 @@ public class PasswordResetService {
     private void processValidUser(User user, String totpCode, String newPassword) {
         try {
             if(user.getRole().equals("ROLE_SYSADMIN") || user.getId() == 2){
-                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify foundational accounts");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify protected account");
             }
             logger.info("Attempting password reset for: {}", user.getUsername());
             logger.debug("TOTP Secret: {}, Enabled: {}", user.getTotpSecret(), user.isTotpEnabled());

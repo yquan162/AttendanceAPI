@@ -23,6 +23,8 @@ public record SubtaskResponse(
     public record AssigneeInfo(
             Long userId,
             String username,
+            String realName,
+            String email,
             LocalDateTime assignedAt,
             String assignedBy
     ) {}
@@ -40,6 +42,8 @@ public record SubtaskResponse(
                         .map(sa -> new AssigneeInfo(
                                 sa.getAssignee().getId(),
                                 sa.getAssignee().getUsername(),
+                                sa.getAssignee().getRealName(),
+                                sa.getAssignee().getEmail(),
                                 sa.getAssignedAt(),
                                 sa.getAssignedBy().getUsername()
                         ))
