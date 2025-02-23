@@ -52,12 +52,14 @@ public class SubteamController {
                              UserRepository userRepository,
                              SubteamService subteamService,
                              SubteamMemberRepository subteamMemberRepository,
-                             SubteamCoLeadRepository subteamCoLeadRepository) {
+                             SubteamCoLeadRepository subteamCoLeadRepository,
+                             SubtaskRepository subtaskRepository) {
         this.subteamRepository = subteamRepository;
         this.userRepository = userRepository;
         this.subteamService = subteamService;
         this.subteamMemberRepository = subteamMemberRepository;
         this.subteamCoLeadRepository = subteamCoLeadRepository;
+        this.subtaskRepository = subtaskRepository;
     }
 
     @PostMapping
@@ -252,6 +254,9 @@ public class SubteamController {
             @Parameter(description = "Sort field,direction", example = "dueDate,asc")
             @RequestParam(defaultValue = "dueDate,asc") String sort) {
 
+        if(assigneeId != null && !userRepository.existsById(assigneeId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cannot filter by nonexistent user");
+        }
         String[] sortParams = sort.split(",");
         Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
