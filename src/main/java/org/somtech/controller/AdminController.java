@@ -95,7 +95,32 @@ public class AdminController {
             }
     )
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Users retrieved"),
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Users retrieved",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = PaginatedResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "content": [
+                        {
+                            "id": 1,
+                            "username": "john_doe",
+                            "role": "ROLE_USER",
+                            "realName": "John Doe",
+                            "email": "john@example.com"
+                        }
+                    ],
+                    "currentPage": 0,
+                    "pageSize": 10,
+                    "totalItems": 100,
+                    "totalPages": 10
+                }"""
+                            )
+                    )
+            ),
             @ApiResponse(responseCode = "401",
                     description = "Unauthorized",
                     content = @Content(
@@ -117,10 +142,18 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
-    public ResponseEntity<PaginatedResponse<UserDto>> getAllUsers(
+    public ResponseEntity<PaginatedResponse<?>> getAllUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "username,asc") String sort) {
+
+        // Create a simple local record for the response
+        record UserDetailsResponse(
+                Long id,
+                String username,
+                String role,
+                String realName,
+                String email) {}
 
         String[] sortParams = sort.split(",");
         Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
@@ -128,13 +161,19 @@ public class AdminController {
 
         Page<User> usersPage = userRepository.findAll(pageable);
 
-        List<UserDto> content = usersPage.getContent()
+        List<UserDetailsResponse> content = usersPage.getContent()
                 .stream()
-                .map(user -> new UserDto(user.getId(), user.getUsername(), user.getRole()))
+                .map(user -> new UserDetailsResponse(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getRole(),
+                        user.getRealName(),
+                        user.getEmail()))
                 .toList();
 
         return ResponseEntity.ok(new PaginatedResponse<>(usersPage, content, null));
     }
+
 
     @Operation(
             summary = "Delete user",
