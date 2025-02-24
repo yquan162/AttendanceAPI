@@ -16,4 +16,11 @@ public class QrCodeGenerator {
         MatrixToImageWriter.writeToStream(matrix, "PNG", baos);
         return Base64.getEncoder().encodeToString(baos.toByteArray());
     }
+
+    public static byte[] generateQRCodeImageBytes(String text, int width, int height) throws Exception {
+        BitMatrix matrix = new MultiFormatWriter().encode(text, BarcodeFormat.QR_CODE, width, height);
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        MatrixToImageWriter.writeToStream(matrix, "PNG", baos);
+        return baos.toByteArray();
+    }
 }

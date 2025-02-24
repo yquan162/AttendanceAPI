@@ -28,6 +28,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -351,8 +352,38 @@ public class MeetingController {
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
+    @GetMapping(value = "/meetings/{token}/qr", produces = MediaType.IMAGE_PNG_VALUE)
+    @Operation(
+            summary = "Get meeting QR code as PNG",
+            description = "Retrieve the QR code for a meeting as a PNG image"
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "QR code image",
+                    content = @Content(mediaType = "image/png")
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Meeting not found"
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<byte[]> getMeetingQRCode(@PathVariable String token) {
+        return meetingRepository.findByToken(token)
+                .map(meeting -> {
+                    try {
+                        String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken();
+                        byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(qrData, 250, 250);
 
-    private int getPointsPerMeeting(MeetingType type) {
-        return type == MeetingType.GENERAL ? 2 : 1;
+                        return ResponseEntity.ok()
+                                .contentType(MediaType.IMAGE_PNG)
+                                .body(qrCodeBytes);
+                    } catch (Exception e) {
+                        throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                                "Failed to generate QR code");
+                    }
+                })
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meeting not found"));
     }
 }

@@ -14,6 +14,7 @@ import com.google.common.util.concurrent.RateLimiter;
 import org.apache.commons.logging.LogFactory;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
+import org.somtech.exception.GlobalExceptionHandler;
 import org.somtech.model.entity.User;
 import org.somtech.model.request.AuthRequest;
 import org.somtech.model.request.RegisterRequest;
@@ -31,6 +32,7 @@ import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.*;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,6 +41,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.apache.commons.logging.Log;
 
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -335,4 +338,64 @@ public class AuthController {
         );
         return ResponseEntity.ok().build();
     }
+    @GetMapping(value = "/totp/qr", produces = MediaType.IMAGE_PNG_VALUE)
+    @Operation(summary = "Get TOTP QR code as PNG")
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "TOTP QR code image",
+                    content = @Content(mediaType = MediaType.IMAGE_PNG_VALUE)
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "TOTP not initialized",
+                    content = @Content(
+                            mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = GlobalExceptionHandler.ErrorResponse.class)
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<?> getTotpQRCode(
+            @AuthenticationPrincipal UserDetails userDetails,
+            HttpServletRequest request) {
+
+        User user = userRepository.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+        // Handle TOTP not initialized case directly
+        if (user.getTotpSecret() == null || user.getTotpSecret().isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new GlobalExceptionHandler.ErrorResponse(
+                            Instant.now(),
+                            HttpStatus.BAD_REQUEST.value(),
+                            "TOTP Error",
+                            "TOTP not initialized",
+                            request.getRequestURI(),
+                            null
+                    ));
+        }
+
+        try {
+            String otpAuthUri = totpService.generateOtpAuthUri(user.getTotpSecret(), user.getUsername());
+            byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(otpAuthUri, 200, 200);
+
+            return ResponseEntity.ok()
+                    .contentType(MediaType.IMAGE_PNG)
+                    .body(qrCodeBytes);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new GlobalExceptionHandler.ErrorResponse(
+                            Instant.now(),
+                            HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                            "Generation Error",
+                            "Failed to generate QR code",
+                            request.getRequestURI(),
+                            null
+                    ));
+        }
+    }
+
 }

@@ -3,6 +3,7 @@ package org.somtech.exception;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -80,7 +81,7 @@ public class GlobalExceptionHandler {
                     ));
         }
 
-        return ResponseEntity.status(status)
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
                 .body(new ErrorResponse(
                         Instant.now(),
                         status.value(),
