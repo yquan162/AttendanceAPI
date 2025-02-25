@@ -310,8 +310,8 @@ public class MeetingController {
         try {
             return QrCodeGenerator.generateQRCodeImage(
                     "https://somtech.mx/api/attendance/scan/" + token,
-                    250,
-                    250
+                    256,
+                    256
             );
         } catch (Exception e) {
             return ""; // Handle error appropriately
@@ -374,7 +374,7 @@ public class MeetingController {
                 .map(meeting -> {
                     try {
                         String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken();
-                        byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(qrData, 250, 250);
+                        byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(qrData, 256, 256);
 
                         return ResponseEntity.ok()
                                 .contentType(MediaType.IMAGE_PNG)

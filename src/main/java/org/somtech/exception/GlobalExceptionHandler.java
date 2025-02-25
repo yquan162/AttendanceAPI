@@ -146,6 +146,39 @@ public class GlobalExceptionHandler {
                         null
                 ));
     }
+    @ExceptionHandler(TotpNotInitializedException.class)
+    public ResponseEntity<ErrorResponse> handleTotpNotInitializedException(
+            TotpNotInitializedException ex, HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new ErrorResponse(
+                        Instant.now(),
+                        status.value(),
+                        status.getReasonPhrase(),
+                        ex.getMessage(),
+                        request.getRequestURI(),
+                        null
+                ));
+    }
+
+    @ExceptionHandler(QrGenerationException.class)
+    public ResponseEntity<ErrorResponse> handleQrGenerationException(
+            QrGenerationException ex, HttpServletRequest request) {
+
+        HttpStatus status = HttpStatus.INTERNAL_SERVER_ERROR;
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(new ErrorResponse(
+                        Instant.now(),
+                        status.value(),
+                        status.getReasonPhrase(),
+                        ex.getMessage(),
+                        request.getRequestURI(),
+                        null
+                ));
+    }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(

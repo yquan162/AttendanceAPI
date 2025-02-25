@@ -15,6 +15,8 @@ import org.apache.commons.logging.LogFactory;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
 import org.somtech.exception.GlobalExceptionHandler;
+import org.somtech.exception.QrGenerationException;
+import org.somtech.exception.TotpNotInitializedException;
 import org.somtech.model.entity.User;
 import org.somtech.model.request.AuthRequest;
 import org.somtech.model.request.RegisterRequest;
@@ -282,8 +284,8 @@ public class AuthController {
             // Generate QR code from the OTPAuth URI directly
             String qrCodeImage = QrCodeGenerator.generateQRCodeImage(
                     otpAuthUri,  // Use the OTPAuth URI here
-                    200,
-                    200
+                    256,
+                    256
             );
 
             return ResponseEntity.ok(new TotpSetupResponse(
@@ -356,46 +358,27 @@ public class AuthController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    public ResponseEntity<?> getTotpQRCode(
-            @AuthenticationPrincipal UserDetails userDetails,
-            HttpServletRequest request) {
+    public ResponseEntity<byte[]> getTotpQRCode(
+            @AuthenticationPrincipal UserDetails userDetails) {
 
         User user = userRepository.findByUsername(userDetails.getUsername())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
-        // Handle TOTP not initialized case directly
         if (user.getTotpSecret() == null || user.getTotpSecret().isEmpty()) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(new GlobalExceptionHandler.ErrorResponse(
-                            Instant.now(),
-                            HttpStatus.BAD_REQUEST.value(),
-                            "TOTP Error",
-                            "TOTP not initialized",
-                            request.getRequestURI(),
-                            null
-                    ));
+            // Change to use a custom exception instead of ResponseStatusException
+            throw new TotpNotInitializedException("TOTP not initialized");
         }
 
         try {
             String otpAuthUri = totpService.generateOtpAuthUri(user.getTotpSecret(), user.getUsername());
-            byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(otpAuthUri, 200, 200);
+            byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(otpAuthUri, 256, 256);
 
             return ResponseEntity.ok()
                     .contentType(MediaType.IMAGE_PNG)
                     .body(qrCodeBytes);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(new GlobalExceptionHandler.ErrorResponse(
-                            Instant.now(),
-                            HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                            "Generation Error",
-                            "Failed to generate QR code",
-                            request.getRequestURI(),
-                            null
-                    ));
+            logger.error("Failed to generate QR code", e);
+            throw new QrGenerationException("Failed to generate QR code");
         }
     }
-
 }
