@@ -21,7 +21,7 @@ public class OpenApiConfig {
         return new OpenAPI()
                 .info(new Info()
                         .title("Attendance System API")
-                        .version("0.3.13")
+                        .version("0.3.16")
                         .description("API documentation for Attendance System"));
     }
 }
