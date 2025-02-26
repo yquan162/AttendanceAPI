@@ -25,19 +25,29 @@ public class SetupWizard {
     private static WindowBasedTextGUI textGUI;
 
     private static final String DEFAULT_PROPERTIES_TEMPLATE = """
-            # JWT
+            # JWT Configuration
             jwt.secret=%s
-            jwt.expiration=14400
+            jwt.expiration=3600
+            jwt.refresh.expiration=7
             
-            # Rate limiting
+            # Rate limiting per endpoint (requests per second)
             app.rate-limiter.login=5
             app.rate-limiter.registration=2
             app.rate-limiter.scan=10
             app.rate-limiter.absence-request=3
             app.rate-limiter.password-reset=1
+            app.rate-limiter.refresh-token=10
             
+            # IP-based rate limiting
+            app.rate-limiter.ip.max-requests=100
+            app.rate-limiter.ip.window-minutes=15
+            app.rate-limiter.ip.block-minutes=30
+            
+            # Admin credentials
             app.sysadmin.password=%s
             app.admin.password=%s
+            
+            # CORS configuration
             app.cors.allowed-origins=http://localhost:3000
             
             # OpenAPI Configuration
@@ -45,7 +55,7 @@ public class SetupWizard {
             app.openapi.version=0.3.16
             app.openapi.description=API documentation for Attendance System
             
-            # Database
+            # Database Configuration
             spring.datasource.url=jdbc:postgresql://localhost:5432/attendance_db
             spring.datasource.username=%s
             spring.datasource.password=%s
@@ -58,8 +68,12 @@ public class SetupWizard {
             spring.flyway.validate-on-migrate=true
             spring.flyway.clean-disabled=true
             
-            # Server
+            # Server Configuration
             server.port=8080
+            
+            # Actuator endpoints for monitoring
+            management.endpoints.web.exposure.include=health,info
+            management.endpoint.health.show-details=when_authorized
             """;
 
     public static void runSetupIfNeeded() throws IOException {
@@ -134,7 +148,8 @@ public class SetupWizard {
                         "1. Create application.properties\n" +
                         "2. Generate secure JWT secret\n" +
                         "3. Configure database connection\n" +
-                        "4. Create default admin accounts")
+                        "4. Set up rate limiting and security features\n" +
+                        "5. Create default admin accounts")
                 .addButton(MessageDialogButton.OK)
                 .build()
                 .showDialog(textGUI);
@@ -147,7 +162,8 @@ public class SetupWizard {
                         "IMPORTANT SECURITY NOTES:\n" +
                         "1. Change default admin passwords immediately\n" +
                         "2. Keep the JWT secret secure\n" +
-                        "3. Review database permissions")
+                        "3. Review database permissions\n" +
+                        "4. Adjust rate limiting settings if needed for your environment")
                 .addButton(MessageDialogButton.OK)
                 .build()
                 .showDialog(textGUI);

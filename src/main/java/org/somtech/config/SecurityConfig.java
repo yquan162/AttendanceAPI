@@ -2,6 +2,7 @@ package org.somtech.config;
 
 //local
 import org.somtech.exception.CustomAccessDeniedHandler;
+import org.somtech.filter.IpRateLimitFilter;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JsonAuthenticationEntryPoint;
 import org.somtech.security.JwtAuthFilter;
@@ -20,6 +21,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -29,7 +31,7 @@ import java.util.List;
 
 /**
  * Security configuration with:
- * - JWT-based authentication
+ * - JWT-based authentication with refresh tokens
  * - CORS restricted to http://localhost:3000
  * - Rate limiting on sensitive endpoints
  * - Role-based access control:
@@ -46,8 +48,10 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of("http://localhost:3000"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source =
                 new UrlBasedCorsConfigurationSource();
@@ -66,7 +70,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, JwtAuthFilter jwtAuthFilter) throws Exception {
+    public SecurityFilterChain filterChain(
+            HttpSecurity http,
+            JwtAuthFilter jwtAuthFilter,
+            IpRateLimitFilter ipRateLimitFilter) throws Exception {
+
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
@@ -78,9 +86,11 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                "/actuator/health",
+                                "/actuator/info"
                         ).permitAll()
-                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/password-reset").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
                         // Admin endpoints accessible to both ADMIN and SYSADMIN
                         .requestMatchers(HttpMethod.PUT, "/api/admin/users/**").hasAnyRole("ADMIN", "SYSADMIN")
@@ -91,7 +101,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/subteams/{subteamId}/tasks/**").authenticated()
                         .requestMatchers(
                                 "/api/auth/totp/setup",
-                                "/api/auth/totp/verify"
+                                "/api/auth/totp/verify",
+                                "/api/auth/logout"
                         ).authenticated()
                         .anyRequest().authenticated()
                 )
@@ -99,7 +110,12 @@ public class SecurityConfig {
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 );
 
-        http.addFilterBefore(jwtAuthFilter, org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);
+        // Add IP rate limit filter before JWT filter
+        http.addFilterBefore(ipRateLimitFilter, UsernamePasswordAuthenticationFilter.class);
+
+        // Add JWT auth filter
+        http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+
         return http.build();
     }
 
@@ -107,6 +123,7 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
+
     @Bean
     public AuthenticationEntryPoint authenticationEntryPoint() {
         return new JsonAuthenticationEntryPoint();

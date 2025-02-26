@@ -65,6 +65,12 @@ dependencies {
 
     implementation 'com.googlecode.lanterna:lanterna:3.1.3'
 
+    // Spring Boot Actuator for monitoring endpoints
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+
+    // Object mapper for JSON processing
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+
 }
 
 test {
@@ -113,3 +119,54 @@ task generateBuildInfo {
 
 // Ensure the task runs during resource processing
 processResources.dependsOn generateBuildInfo
+
+task md5BootJar {
+    description = 'Calculates the MD5 hash of the bootJar'
+    group = 'Verification'
+
+    dependsOn bootJar
+
+    doLast {
+        def bootJarFile = bootJar.archiveFile.get().asFile
+        def md5Hash = calculateMd5(bootJarFile)
+
+        // Create a file with the MD5 hash
+        def md5File = new File("${bootJarFile.parent}/${bootJarFile.name}.md5")
+        md5File.text = md5Hash
+
+        // Print to console
+        logger.lifecycle("MD5 hash of ${bootJarFile.name}: ${md5Hash}")
+        logger.lifecycle("MD5 file created at: ${md5File.absolutePath}")
+    }
+}
+
+// Helper method to calculate MD5
+def calculateMd5(File file) {
+    def md5Instance = java.security.MessageDigest.getInstance("MD5")
+    file.withInputStream { is ->
+        byte[] buffer = new byte[8192]
+        int read
+        while ((read = is.read(buffer)) > 0) {
+            md5Instance.update(buffer, 0, read)
+        }
+    }
+    byte[] md5Bytes = md5Instance.digest()
+
+    // Convert to hex string
+    return md5Bytes.encodeHex().toString()
+}
+
+// Add a helper method to convert bytes to hex
+byte[].metaClass.encodeHex = {
+    def hexChars = "0123456789abcdef".toCharArray()
+    char[] result = new char[delegate.length * 2]
+    for (int i = 0; i < delegate.length; i++) {
+        int v = delegate[i] & 0xFF
+        result[i * 2] = hexChars[v >>> 4]
+        result[i * 2 + 1] = hexChars[v & 0x0F]
+    }
+    return new String(result)
+}
+
+// Make bootJar task automatically calculate MD5
+bootJar.finalizedBy md5BootJar

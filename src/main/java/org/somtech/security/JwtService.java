@@ -12,6 +12,9 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Function;
 
 @Service
 public class JwtService {
@@ -20,7 +23,7 @@ public class JwtService {
     private String secretKey;
 
     @Value("${jwt.expiration}")
-    private long expirationTime;
+    private long accessTokenExpirationTime;
 
     private Key key;
 
@@ -31,24 +34,64 @@ public class JwtService {
         this.key = Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String generateToken(String username) {
+    /**
+     * Generates an access token for the given username
+     */
+    public String generateAccessToken(String username) {
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("type", "access");
+        return buildToken(claims, username, accessTokenExpirationTime);
+    }
+
+    /**
+     * Builds a token with the specified claims, subject, and expiration time
+     */
+    private String buildToken(Map<String, Object> claims, String subject, long expirationTime) {
         return Jwts.builder()
-                .subject(username)
+                .claims(claims)
+                .subject(subject)
                 .issuedAt(new Date())
                 .expiration(new Date(System.currentTimeMillis() + expirationTime * 1000))
                 .signWith(key)
                 .compact();
     }
 
+    /**
+     * Extracts the username from a token
+     */
     public String extractUsername(String token) {
-        Claims claims = Jwts.parser()
+        return extractClaim(token, Claims::getSubject);
+    }
+
+    /**
+     * Extracts the expiration date from a token
+     */
+    public Date extractExpiration(String token) {
+        return extractClaim(token, Claims::getExpiration);
+    }
+
+    /**
+     * Extracts a specific claim from a token
+     */
+    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
+        final Claims claims = extractAllClaims(token);
+        return claimsResolver.apply(claims);
+    }
+
+    /**
+     * Extracts all claims from a token
+     */
+    private Claims extractAllClaims(String token) {
+        return Jwts.parser()
                 .verifyWith((SecretKey) key)
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
-        return claims.getSubject();
     }
 
+    /**
+     * Validates a token for a specific username
+     */
     public boolean validateToken(String token, String username) {
         try {
             String extractedUsername = extractUsername(token);
@@ -58,12 +101,17 @@ public class JwtService {
         }
     }
 
+    /**
+     * Checks if a token is expired
+     */
     private boolean isTokenExpired(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith((SecretKey) key)
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        return claims.getExpiration().before(new Date());
+        return extractExpiration(token).before(new Date());
+    }
+
+    /**
+     * Returns the access token expiration time in seconds
+     */
+    public long getAccessTokenExpirationTime() {
+        return accessTokenExpirationTime;
     }
 }
