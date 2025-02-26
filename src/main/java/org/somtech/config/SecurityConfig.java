@@ -1,7 +1,6 @@
 package org.somtech.config;
 
 import org.somtech.exception.CustomAccessDeniedHandler;
-import org.somtech.filter.CsrfTokenResponseHeaderFilter;
 import org.somtech.filter.IpRateLimitFilter;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JsonAuthenticationEntryPoint;
@@ -15,13 +14,13 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -45,12 +44,6 @@ import java.util.List;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
-
-    @Bean
-    public CsrfTokenResponseHeaderFilter csrfTokenResponseHeaderFilter() {
-        return new CsrfTokenResponseHeaderFilter();
-    }
-
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
@@ -89,17 +82,7 @@ public class SecurityConfig {
 
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(csrf -> csrf
-                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
-                        .csrfTokenRequestHandler(requestHandler)
-                        // Disable CSRF for these API endpoints (typically non-browser clients)
-                        .ignoringRequestMatchers(
-                                "/api/auth/login",
-                                "/api/auth/refresh",
-                                "/api/auth/register",
-                                "/api/attendance/scan/**"
-                        )
-                )
+                .csrf(AbstractHttpConfigurer::disable)
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(new CustomAccessDeniedHandler())
@@ -114,13 +97,16 @@ public class SecurityConfig {
                         ).permitAll()
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/password-reset").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
+
                         // Admin endpoints accessible to both ADMIN and SYSADMIN
-                        .requestMatchers(HttpMethod.PUT, "/api/admin/users/**").hasAnyRole("ADMIN", "SYSADMIN")
-                        .requestMatchers("/api/admin/config/**").hasAnyRole("ADMIN", "SYSADMIN")
                         .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SYSADMIN")
+
+                        // Subteam management
                         .requestMatchers(HttpMethod.POST, "/api/subteams").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
                         .requestMatchers(HttpMethod.PUT, "/api/subteams/**").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
                         .requestMatchers("/api/subteams/{subteamId}/tasks/**").authenticated()
+
+                        // TOTP and authentication endpoints
                         .requestMatchers(
                                 "/api/auth/totp/setup",
                                 "/api/auth/totp/verify",
@@ -137,9 +123,6 @@ public class SecurityConfig {
 
         // Add JWT auth filter
         http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
-
-        // Add CSRF token header filter
-        http.addFilterAfter(csrfTokenResponseHeaderFilter(), JwtAuthFilter.class);
 
         return http.build();
     }
