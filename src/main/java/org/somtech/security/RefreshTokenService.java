@@ -19,7 +19,6 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
@@ -27,7 +26,7 @@ public class RefreshTokenService {
     private static final SecureRandom secureRandom = new SecureRandom();
     private static final Base64.Encoder base64Encoder = Base64.getUrlEncoder();
 
-    @Value("${jwt.refresh.expiration}") // Add this to your application.properties
+    @Value("${jwt.refresh.expiration:7}") // Default to 7 days if not specified
     private long refreshTokenExpirationDays;
 
     @Autowired
@@ -47,10 +46,27 @@ public class RefreshTokenService {
         RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
         refreshToken.setToken(generateTokenString());
-        refreshToken.setExpiryDate(Instant.now().plusSeconds(refreshTokenExpirationDays * 24 * 60 * 60));
-        refreshToken.setIssuedAt(Instant.now());
+
+        // Debug logging for expiryDate
+        Instant expiryDate = Instant.now().plusSeconds(refreshTokenExpirationDays * 24 * 60 * 60);
+        logger.info("Setting token expiry date to: {}", expiryDate);
+        refreshToken.setExpiryDate(expiryDate);
+
+        // Debug logging for other fields
+        Instant now = Instant.now();
+        logger.info("Setting token issuedAt to: {}", now);
+        refreshToken.setIssuedAt(now);
+
+        logger.info("Setting token issuedByIp to: {}", ipAddress);
         refreshToken.setIssuedByIp(ipAddress);
+
         refreshToken.setActive(true);
+
+        // Log the token object before saving
+        logger.info("Saving token with expiryDate={}, issuedAt={}, isActive={}",
+                refreshToken.getExpiryDate(),
+                refreshToken.getIssuedAt(),
+                refreshToken.isActive());
 
         return refreshTokenRepository.save(refreshToken);
     }

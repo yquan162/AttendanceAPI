@@ -71,6 +71,10 @@ public class SetupWizard {
             # Server Configuration
             server.port=8080
             
+            # Spring
+            spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
+            spring.jpa.show-sql=true
+            
             # Actuator endpoints for monitoring
             management.endpoints.web.exposure.include=health,info
             management.endpoint.health.show-details=when_authorized

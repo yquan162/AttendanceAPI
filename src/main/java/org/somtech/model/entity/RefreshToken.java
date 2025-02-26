@@ -17,25 +17,25 @@ public class RefreshToken {
     @JoinColumn(name = "user_id", nullable = false)
     private User user;
 
-    @Column(nullable = false)
+    @Column(name = "expiry_date", nullable = false)
     private Instant expiryDate;
 
-    @Column(nullable = false)
+    @Column(name = "issued_at", nullable = false)
     private Instant issuedAt;
 
-    @Column(nullable = false)
+    @Column(name = "issued_by_ip", nullable = false)
     private String issuedByIp;
 
-    @Column
+    @Column(name = "revoked_at")
     private Instant revokedAt;
 
-    @Column
+    @Column(name = "revoked_by_ip")
     private String revokedByIp;
 
-    @Column
+    @Column(name = "replaced_by_token")
     private String replacedByToken;
 
-    @Column(nullable = false)
+    @Column(name = "is_active", nullable = false)
     private boolean isActive = true;
 
     // Default constructor
