@@ -2,6 +2,7 @@ package org.somtech.model.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.somtech.validation.ValidPassword;
 
 public class TotpPasswordResetRequest {
     @NotBlank
@@ -13,7 +14,7 @@ public class TotpPasswordResetRequest {
     private String totpCode;
 
     @NotBlank
-    @Size(min = 8)
+    @ValidPassword
     private String newPassword;
 
     // Getters/setters

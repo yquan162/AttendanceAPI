@@ -3,6 +3,7 @@ package org.somtech.model.request;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.somtech.validation.ValidPassword;
 
 public class RegisterRequest {
 
@@ -11,11 +12,11 @@ public class RegisterRequest {
     private String username;
 
     @NotBlank(message = "Password is required")
-    @Size(min = 8, message = "Password must be at least 8 characters")
+    @ValidPassword
     private String password;
 
     @NotBlank
-    @Email
+    @Email(message = "Must be a valid email address")
     private String email;
 
     public RegisterRequest() {
@@ -47,4 +48,3 @@ public class RegisterRequest {
 
     public String getEmail() {return email;}
 }
-

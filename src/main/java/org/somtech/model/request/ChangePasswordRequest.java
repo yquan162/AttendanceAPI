@@ -2,6 +2,7 @@ package org.somtech.model.request;
 
 import jakarta.validation.constraints.NotBlank;
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.somtech.validation.ValidPassword;
 
 public class ChangePasswordRequest {
     @Schema(description = "Current password", example = "oldPassword123")
@@ -10,6 +11,7 @@ public class ChangePasswordRequest {
 
     @Schema(description = "New password", example = "newSecurePassword456")
     @NotBlank
+    @ValidPassword
     private String newPassword;
 
     @Schema(description = "TOTP code", example = "123456")

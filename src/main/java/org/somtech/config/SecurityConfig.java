@@ -1,13 +1,12 @@
 package org.somtech.config;
 
-//local
 import org.somtech.exception.CustomAccessDeniedHandler;
+import org.somtech.filter.CsrfTokenResponseHeaderFilter;
 import org.somtech.filter.IpRateLimitFilter;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JsonAuthenticationEntryPoint;
 import org.somtech.security.JwtAuthFilter;
 import org.somtech.security.JwtService;
-//spring
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -22,6 +21,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -33,6 +34,7 @@ import java.util.List;
  * Security configuration with:
  * - JWT-based authentication with refresh tokens
  * - CORS restricted to http://localhost:3000
+ * - CSRF protection for browser clients
  * - Rate limiting on sensitive endpoints
  * - Role-based access control:
  *   - SYSADMIN: Full access
@@ -43,6 +45,11 @@ import java.util.List;
 @EnableWebSecurity
 @EnableMethodSecurity
 public class SecurityConfig {
+
+    @Bean
+    public CsrfTokenResponseHeaderFilter csrfTokenResponseHeaderFilter() {
+        return new CsrfTokenResponseHeaderFilter();
+    }
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
@@ -75,9 +82,24 @@ public class SecurityConfig {
             JwtAuthFilter jwtAuthFilter,
             IpRateLimitFilter ipRateLimitFilter) throws Exception {
 
+        // Use the CsrfTokenRequestAttributeHandler for proper SPA support
+        CsrfTokenRequestAttributeHandler requestHandler = new CsrfTokenRequestAttributeHandler();
+        // Set the name of the attribute the CsrfToken will be populated on
+        requestHandler.setCsrfRequestAttributeName("_csrf");
+
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .csrf(csrf -> csrf.disable())
+                .csrf(csrf -> csrf
+                        .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                        .csrfTokenRequestHandler(requestHandler)
+                        // Disable CSRF for these API endpoints (typically non-browser clients)
+                        .ignoringRequestMatchers(
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/register",
+                                "/api/attendance/scan/**"
+                        )
+                )
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(new CustomAccessDeniedHandler())
@@ -115,6 +137,9 @@ public class SecurityConfig {
 
         // Add JWT auth filter
         http.addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+
+        // Add CSRF token header filter
+        http.addFilterAfter(csrfTokenResponseHeaderFilter(), JwtAuthFilter.class);
 
         return http.build();
     }
