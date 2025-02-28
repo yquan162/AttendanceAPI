@@ -95,7 +95,11 @@ public class SecurityConfig {
                                 "/actuator/health",
                                 "/actuator/info"
                         ).permitAll()
-                        .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/refresh", "/api/auth/password-reset").permitAll()
+                        .requestMatchers("/api/auth/login",
+                                "/api/auth/register",
+                                "/api/auth/refresh",
+                                "/api/auth/password-reset",
+                                "/api/auth/validate").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
 
                         // Admin endpoints accessible to both ADMIN and SYSADMIN
