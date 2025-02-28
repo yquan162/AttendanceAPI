@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,13 +16,21 @@ import org.springframework.context.annotation.Configuration;
         scheme = "bearer"
 )
 public class OpenApiConfig {
+    @Value("${app.openapi.title:Attendance System API}")
+    private String title;
+
+    @Value("${app.openapi.version:dev}")
+    private String version;
+
+    @Value("${app.openapi.description:Development}")
+    private String description;
 
     @Bean
     public OpenAPI customOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("Attendance System API")
-                        .version("0.3.16")
-                        .description("API documentation for Attendance System"));
+                        .title(title)
+                        .version(version)
+                        .description(description));
     }
 }
