@@ -142,6 +142,7 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
     public ResponseEntity<PaginatedResponse<?>> getAllUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,

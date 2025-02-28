@@ -102,8 +102,9 @@ public class SecurityConfig {
                                 "/api/auth/validate").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
 
-                        // Admin endpoints accessible to both ADMIN and SYSADMIN
-                        .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SYSADMIN")
+                        // Admin endpoints accessible to ADMIN, SYSADMIN, and LEAD
+                        // Restrict access in controller
+                        .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
 
                         // Subteam management
                         .requestMatchers(HttpMethod.POST, "/api/subteams").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -31,9 +32,18 @@ public class SubteamService {
 
     @Transactional
     public Subteam createSubteam(String name, String description) {
+        // Check if a subteam with the same name already exists
+        if (subteamRepository.existsByNameIgnoreCase(name)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A subteam with the name '" + name + "' already exists"
+            );
+        }
+
         Subteam subteam = new Subteam();
         subteam.setName(name);
         subteam.setDescription(description);
+        subteam.setCreatedAt(LocalDateTime.now());
         return subteamRepository.save(subteam);
     }
 

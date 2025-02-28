@@ -257,6 +257,9 @@ public class SubteamController {
         if(assigneeId != null && !userRepository.existsById(assigneeId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cannot filter by nonexistent user");
         }
+        if(!subteamRepository.existsById(subteamId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cannot filter by nonexistent subteam");
+        }
         String[] sortParams = sort.split(",");
         Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
