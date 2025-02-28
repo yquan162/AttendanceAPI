@@ -15,6 +15,12 @@ public class AbsenceRequestDto {
     private String adminComment;
     private String meetingName;
 
+    // User information fields
+    private Long userId;
+    private String username;
+    private String userRealName;
+    private String userEmail;
+
     public AbsenceRequestDto(AbsenceRequest absenceRequest) {
         this.id = absenceRequest.getId();
         this.meetingId = absenceRequest.getMeeting().getId();
@@ -26,6 +32,14 @@ public class AbsenceRequestDto {
         this.createdAt = absenceRequest.getCreatedAt();
         this.adminComment = absenceRequest.getAdminComment();
         this.meetingName = absenceRequest.getMeeting().getName();
+
+        // Set user information
+        if (absenceRequest.getUser() != null) {
+            this.userId = absenceRequest.getUser().getId();
+            this.username = absenceRequest.getUser().getUsername();
+            this.userRealName = absenceRequest.getUser().getRealName();
+            this.userEmail = absenceRequest.getUser().getEmail();
+        }
     }
 
     // Getters
@@ -39,4 +53,10 @@ public class AbsenceRequestDto {
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getAdminComment() { return adminComment; }
     public String getMeetingName() { return meetingName; }
+
+    // User information getters
+    public Long getUserId() { return userId; }
+    public String getUsername() { return username; }
+    public String getUserRealName() { return userRealName; }
+    public String getUserEmail() { return userEmail; }
 }

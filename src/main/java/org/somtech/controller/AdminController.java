@@ -301,24 +301,43 @@ public class AdminController {
     @GetMapping("/absences")
     @Operation(
             summary = "List pending absence requests",
-            description = "Retrieve unprocessed absence requests",
-            tags = {"Admin"},
-            parameters = {
-                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
-                    @Parameter(name = "size", description = "Items per page", example = "10")
-            }
+            description = "Retrieve unprocessed absence requests with user details",
+            tags = {"Admin"}
     )
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pending requests",
+                    description = "Pending requests with user details",
                     content = @Content(
                             mediaType = "application/json",
-                            array = @ArraySchema(schema = @Schema(implementation = AbsenceRequestDto.class))
+                            examples = @ExampleObject(
+                                    value = """
+                                    {
+                                      "content": [
+                                        {
+                                          "id": 1,
+                                          "meetingId": 5,
+                                          "meetingToken": "550e8400-e29b-41d4",
+                                          "meetingType": "GENERAL",
+                                          "meetingName": "Weekly Team Meeting",
+                                          "reason": "Medical appointment",
+                                          "status": "PENDING",
+                                          "createdAt": "2024-02-28T10:15:30",
+                                          "userId": 42,
+                                          "username": "john.doe",
+                                          "userRealName": "John Doe",
+                                          "userEmail": "john.doe@example.com"
+                                        }
+                                      ],
+                                      "currentPage": 0,
+                                      "pageSize": 10,
+                                      "totalItems": 1,
+                                      "totalPages": 1
+                                    }"""
+                            )
                     )
             )
     })
-    @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getPendingAbsenceRequests(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -337,7 +356,7 @@ public class AdminController {
     @PutMapping("/absences/{id}")
     @Operation(
             summary = "Process absence request",
-            description = "Approve/deny absence requests",
+            description = "Approve/deny absence requests with full user context",
             tags = {"Admin"}
     )
     @ApiResponses({
@@ -346,39 +365,22 @@ public class AdminController {
                     description = "Request updated",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = AbsenceRequestDto.class),
                             examples = @ExampleObject(
                                     value = """
-                {
-                    "id":1,
-                    "status":"APPROVED",
-                    "adminComment":"Approved for medical reasons"
-                }"""
-                            )
-                    )
-            ),
-            @ApiResponse(responseCode = "400",
-                    description = "Invalid status",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Invalid status\", \"message\": null}"
-                            )
-                    )
-            ),
-            @ApiResponse(responseCode = "404",
-                    description = "Request not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Request not found\", \"message\": null}"
+                                    {
+                                        "id": 1,
+                                        "status": "APPROVED",
+                                        "adminComment": "Approved for medical reasons",
+                                        "userId": 42,
+                                        "username": "john.doe",
+                                        "userRealName": "John Doe",
+                                        "userEmail": "john.doe@example.com"
+                                    }"""
                             )
                     )
             )
     })
-    @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<AbsenceRequestDto> reviewAbsenceRequest(
-            @Parameter(description = "Absence Request ID", example = "1")
             @PathVariable Long id,
             @RequestBody AbsenceRequestResponseDto response) {
 
@@ -397,16 +399,15 @@ public class AdminController {
                 attendanceRepository.findByUserIdAndMeetingId(user.getId(), meeting.getId())
                         .ifPresentOrElse(
                                 att -> {
-                                    // Update existing attendance to excused
                                     att.setStatus(AttendanceStatus.EXCUSED);
                                     attendanceRepository.save(att);
                                 },
                                 () -> {
-                                    Attendance excusedAttendance = new Attendance();
+                                    org.somtech.model.entity.Attendance excusedAttendance = new org.somtech.model.entity.Attendance();
                                     excusedAttendance.setUser(user);
                                     excusedAttendance.setMeeting(meeting);
                                     excusedAttendance.setStatus(AttendanceStatus.EXCUSED);
-                                    excusedAttendance.setTimestamp(LocalDateTime.now()); // Add timestamp
+                                    excusedAttendance.setTimestamp(LocalDateTime.now());
                                     attendanceRepository.save(excusedAttendance);
                                 }
                         );
@@ -422,45 +423,31 @@ public class AdminController {
     @GetMapping("/absences/all")
     @Operation(
             summary = "List all absence requests",
-            description = "Retrieve complete history of absence requests",
-            tags = {"Admin"},
-            parameters = {
-                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
-                    @Parameter(name = "size", description = "Items per page", example = "10"),
-                    @Parameter(name = "sort", description = "Sort field,direction", example = "createdAt,desc")
-            }
+            description = "Retrieve complete history of absence requests with user details",
+            tags = {"Admin"}
     )
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "All requests",
-                    content = @Content(
-                            mediaType = "application/json",
-                            array = @ArraySchema(schema = @Schema(implementation = AbsenceRequestDto.class))
-                    )
+                    description = "All requests with user details"
             )
     })
-    @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getAllAbsenceRequests(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "createdAt,desc") String sort) {
 
-        // Parse sorting parameters
         String[] sortParams = sort.split(",");
         Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
 
-        // Get paginated results
         Page<AbsenceRequest> absencePage = absenceRequestRepository.findAll(pageable);
 
-        // Convert to DTOs
         List<AbsenceRequestDto> content = absencePage.getContent()
                 .stream()
                 .map(AbsenceRequestDto::new)
                 .collect(Collectors.toList());
 
-        // Return paginated response
         return ResponseEntity.ok(new PaginatedResponse<>(absencePage, content, null));
     }
 
