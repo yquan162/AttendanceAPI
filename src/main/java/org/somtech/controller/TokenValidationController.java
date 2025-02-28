@@ -40,7 +40,7 @@ public class TokenValidationController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Token validation information",
+                    description = "Token validation information with user found",
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = TokenValidationResponse.class),
@@ -48,8 +48,32 @@ public class TokenValidationController {
                                     value = """
                                     {
                                       "valid": true,
+                                      "userFound": true,
+                                      "userId": 123,
                                       "username": "john.doe",
                                       "role": "ROLE_USER",
+                                      "email": "john.doe@example.com",
+                                      "realName": "John Doe",
+                                      "expiresAt": "2024-03-01T15:30:45Z",
+                                      "issuedAt": "2024-02-29T15:30:45Z",
+                                      "timeToLive": 3600,
+                                      "timeRemaining": 1800
+                                    }"""
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Valid token but no user found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = """
+                                    {
+                                      "valid": true,
+                                      "userFound": false,
+                                      "username": "john.doe",
+                                      "error": "Token is valid but no matching user found in the system",
                                       "expiresAt": "2024-03-01T15:30:45Z",
                                       "issuedAt": "2024-02-29T15:30:45Z",
                                       "timeToLive": 3600,
@@ -127,12 +151,21 @@ public class TokenValidationController {
 
             // If token is valid, fetch user information
             if (isValid) {
-                userRepository.findByUsername(username).ifPresent(user -> {
+                var userOptional = userRepository.findByUsername(username);
+                if (userOptional.isPresent()) {
+                    User user = userOptional.get();
                     responseBuilder.username(user.getUsername())
                             .userId(user.getId())
                             .role(user.getRole())
-                            .email(user.getEmail());
-                });
+                            .email(user.getEmail())
+                            .realName(user.getRealName())
+                            .userFound(true);
+                } else {
+                    // Token is valid but no matching user found
+                    responseBuilder.username(username)
+                            .userFound(false)
+                            .error("Token is valid but no matching user found in the system");
+                }
             } else {
                 responseBuilder.error("Token is invalid or expired");
             }

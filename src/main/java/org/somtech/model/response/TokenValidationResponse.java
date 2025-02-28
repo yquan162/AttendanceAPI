@@ -17,6 +17,9 @@ public class TokenValidationResponse {
     @Schema(description = "Whether the token is valid", example = "true")
     private final boolean valid;
 
+    @Schema(description = "Whether a matching user was found", example = "true")
+    private final Boolean userFound;
+
     @Schema(description = "User ID associated with the token", example = "123")
     private final Long userId;
 
@@ -28,6 +31,9 @@ public class TokenValidationResponse {
 
     @Schema(description = "User email", example = "john.doe@example.com")
     private final String email;
+
+    @Schema(description = "User's real name", example = "John Doe")
+    private final String realName;
 
     @Schema(description = "When the token was issued", example = "2024-02-29T12:00:00Z")
     private final Date issuedAt;
@@ -46,10 +52,12 @@ public class TokenValidationResponse {
 
     private TokenValidationResponse(Builder builder) {
         this.valid = builder.valid;
+        this.userFound = builder.userFound;
         this.userId = builder.userId;
         this.username = builder.username;
         this.role = builder.role;
         this.email = builder.email;
+        this.realName = builder.realName;
         this.issuedAt = builder.issuedAt;
         this.expiresAt = builder.expiresAt;
         this.timeToLive = builder.timeToLive;
@@ -59,10 +67,12 @@ public class TokenValidationResponse {
 
     // Getters
     public boolean isValid() { return valid; }
+    public Boolean getUserFound() { return userFound; }
     public Long getUserId() { return userId; }
     public String getUsername() { return username; }
     public String getRole() { return role; }
     public String getEmail() { return email; }
+    public String getRealName() { return realName; }
     public Date getIssuedAt() { return issuedAt; }
     public Date getExpiresAt() { return expiresAt; }
     public Long getTimeToLive() { return timeToLive; }
@@ -75,10 +85,12 @@ public class TokenValidationResponse {
      */
     public static class Builder {
         private boolean valid;
+        private Boolean userFound;
         private Long userId;
         private String username;
         private String role;
         private String email;
+        private String realName;
         private Date issuedAt;
         private Date expiresAt;
         private Long timeToLive;
@@ -87,6 +99,11 @@ public class TokenValidationResponse {
 
         public Builder valid(boolean valid) {
             this.valid = valid;
+            return this;
+        }
+
+        public Builder userFound(boolean userFound) {
+            this.userFound = userFound;
             return this;
         }
 
@@ -107,6 +124,11 @@ public class TokenValidationResponse {
 
         public Builder email(String email) {
             this.email = email;
+            return this;
+        }
+
+        public Builder realName(String realName) {
+            this.realName = realName;
             return this;
         }
 
