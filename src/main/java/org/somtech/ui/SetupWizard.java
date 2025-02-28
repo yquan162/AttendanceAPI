@@ -24,6 +24,7 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.sql.SQLException;
 import java.util.Base64;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 public class SetupWizard {
@@ -38,7 +39,7 @@ public class SetupWizard {
             jwt.key-directory=%s
             jwt.private-key-filename=jwt_private.key
             jwt.public-key-filename=jwt_public.key
-            jwt.expiration=3600
+            jwt.expiration=14400
             jwt.refresh.expiration=7
             
             # Rate limiting per endpoint (requests per second)
@@ -107,9 +108,28 @@ public class SetupWizard {
             initializeLanterna();
             try {
                 runSetupWizard(propertiesPath);
+            } catch (Exception e) {
+                log.error("Error during setup: {}", e.getMessage(), e);
+                if (screen != null) {
+                    try {
+                        new MessageDialogBuilder()
+                                .setTitle("Setup Error")
+                                .setText("An error occurred during setup: " + e.getMessage() +
+                                        "\n\nPlease check the logs for more details.")
+                                .addButton(MessageDialogButton.OK)
+                                .build()
+                                .showDialog(textGUI);
+                    } catch (Exception dialogEx) {
+                        log.error("Failed to show error dialog: {}", dialogEx.getMessage());
+                    }
+                }
             } finally {
                 if (screen != null) {
-                    screen.stopScreen();
+                    try {
+                        screen.stopScreen();
+                    } catch (IOException e) {
+                        log.error("Failed to stop screen: {}", e.getMessage());
+                    }
                 }
             }
         }
@@ -146,7 +166,7 @@ public class SetupWizard {
         String keyDirectory = getRsaKeyDirectory();
 
         // Generate RSA keys if selected to do so during setup
-        if (keyDirectory != null) {
+        if (keyDirectory != null && !keyDirectory.equals("keys")) {
             try {
                 generateRsaKeys(keyDirectory);
             } catch (Exception e) {
@@ -156,7 +176,7 @@ public class SetupWizard {
                                 "\n\nThe application will continue, but you will need to generate keys manually.");
 
                 // Fallback to default directory
-                keyDirectory = "${user.dir}/keys";
+                keyDirectory = "keys";
             }
         } else {
             // Default key directory to be handled by auto generation
@@ -291,94 +311,38 @@ public class SetupWizard {
                 .showDialog(textGUI);
 
         if (choice == MessageDialogButton.No) {
-            return null; // Use default location
+            return "keys"; // Use default location
         }
 
-        // Create directory selection dialog
-        AtomicReference<String> selectedDir = new AtomicReference<>(System.getProperty("user.dir"));
+        // Use a simpler approach for directory selection that doesn't rely on panel parent casting
+        AtomicReference<String> selectedDir = new AtomicReference<>(
+                Paths.get("keys").toAbsolutePath().toString());
+        AtomicBoolean confirmed = new AtomicBoolean(false);
 
         try {
-            // Create a panel for directory selection
-            Panel panel = new Panel();
-            panel.setLayoutManager(new GridLayout(3));
+            // Simple text input for directory
+            TextInputDialog directoryDialog = new TextInputDialog(
+                    "RSA Key Directory",
+                    "Enter the full path where RSA keys should be stored:",
+                    selectedDir.get());
 
-            panel.addComponent(new Label("Key Directory:"));
-            TextBox directoryBox = new TextBox(new TerminalSize(40, 1));
-            directoryBox.setText(selectedDir.get());
-            panel.addComponent(directoryBox);
+            String dirPath = directoryDialog.showDialog(textGUI);
 
-            Button browseButton = new Button("Browse...", () -> {
-                try {
-                    File dir = new DirectoryDialogBuilder()
-                            .setTitle("Select Directory for RSA Keys")
-                            .setDescription("Choose a secure location to store RSA keys")
-                            .setActionLabel("Select")
-                            .build()
-                            .showDialog(textGUI);
+            if (dirPath != null && !dirPath.isBlank()) {
+                selectedDir.set(dirPath);
+                confirmed.set(true);
+            }
 
-                    if (dir != null) {
-                        directoryBox.setText(dir.getAbsolutePath());
-                        selectedDir.set(dir.getAbsolutePath());
-                    }
-                } catch (Exception e) {
-                    log.error("Error in directory browser: {}", e.getMessage());
-                    showErrorMessage("Error", "Could not open directory browser: " + e.getMessage());
-                }
-            });
-            panel.addComponent(browseButton);
-
-            // Key size selection
-            panel.addComponent(new Label("RSA Key Size:"));
-            ComboBox<String> keySizeBox = new ComboBox<>();
-            keySizeBox.addItem("2048 bits");
-            keySizeBox.addItem("3072 bits");
-            keySizeBox.addItem("4096 bits (recommended)");
-            keySizeBox.setSelectedIndex(2); // Select 4096 by default
-            panel.addComponent(keySizeBox);
-            panel.addComponent(new EmptySpace()); // Placeholder for third column
-
-            // Add save button
-            panel.addComponent(new EmptySpace()); // Placeholder for first column
-            Button saveButton = new Button("Save", () -> {
-                String directory = directoryBox.getText();
-                if (directory == null || directory.isBlank()) {
-                    showErrorMessage("Invalid Directory", "Please specify a valid directory");
-                    return;
-                }
-
-                File dirFile = new File(directory);
-                if (!dirFile.exists()) {
-                    try {
-                        Files.createDirectories(dirFile.toPath());
-                    } catch (IOException e) {
-                        showErrorMessage("Directory Error", "Could not create directory: " + e.getMessage());
-                        return;
-                    }
-                }
-
-                if (!dirFile.canWrite()) {
-                    showErrorMessage("Permission Error", "Cannot write to selected directory");
-                    return;
-                }
-
-                selectedDir.set(directory);
-                ((Window)panel.getParent()).close();
-            });
-            panel.addComponent(saveButton);
-
-            // Create and show window
-            BasicWindow window = new BasicWindow("RSA Key Configuration");
-            window.setComponent(panel);
-            window.setHints(java.util.Arrays.asList(Window.Hint.CENTERED));
-            textGUI.addWindowAndWait(window);
-
-            return selectedDir.get();
-
+            if (confirmed.get()) {
+                return selectedDir.get();
+            } else {
+                return "keys"; // Default if canceled
+            }
         } catch (Exception e) {
             log.error("Error in RSA key directory dialog: {}", e.getMessage());
             showErrorMessage("Error", "Could not get key directory: " + e.getMessage() +
                     "\nUsing default directory instead.");
-            return null;
+            return "keys";
         }
     }
 
@@ -453,6 +417,58 @@ public class SetupWizard {
 
         pemBuilder.append("-----END ").append(type).append("-----\n");
         Files.writeString(path, pemBuilder.toString());
+    }
+
+    /**
+     * Simple dialog for text input
+     */
+    private static class TextInputDialog {
+        private final String title;
+        private final String description;
+        private final String initialValue;
+
+        public TextInputDialog(String title, String description, String initialValue) {
+            this.title = title;
+            this.description = description;
+            this.initialValue = initialValue;
+        }
+
+        public String showDialog(WindowBasedTextGUI textGUI) {
+            BasicWindow window = new BasicWindow(title);
+            Panel panel = new Panel();
+            panel.setLayoutManager(new GridLayout(1));
+
+            panel.addComponent(new Label(description));
+
+            final TextBox textBox = new TextBox(new TerminalSize(60, 1));
+            textBox.setText(initialValue);
+            panel.addComponent(textBox);
+
+            Panel buttonPanel = new Panel();
+            buttonPanel.setLayoutManager(new GridLayout(2));
+
+            final AtomicReference<String> result = new AtomicReference<>();
+
+            Button okButton = new Button("OK", () -> {
+                result.set(textBox.getText());
+                window.close();
+            });
+
+            Button cancelButton = new Button("Cancel", () -> {
+                result.set(null);
+                window.close();
+            });
+
+            buttonPanel.addComponent(okButton);
+            buttonPanel.addComponent(cancelButton);
+            panel.addComponent(buttonPanel);
+
+            window.setComponent(panel);
+            window.setHints(java.util.Arrays.asList(Window.Hint.CENTERED));
+
+            textGUI.addWindowAndWait(window);
+            return result.get();
+        }
     }
 
     private static class PostgresCredentials {
