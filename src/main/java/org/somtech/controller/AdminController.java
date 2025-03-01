@@ -18,6 +18,7 @@ import org.somtech.model.enumerated.AttendanceStatus;
 import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
+import org.somtech.security.RequiresAccessLevel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -25,7 +26,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
         name = "Admin",
         description = "User management operations (Admin only)"
 )
-@PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+@RequiresAccessLevel({0, 1})
 public class AdminController {
 
     @Autowired
@@ -142,7 +142,7 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
+    @RequiresAccessLevel({0, 1, 2})
     public ResponseEntity<PaginatedResponse<?>> getAllUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,

@@ -22,6 +22,8 @@ import org.somtech.model.enumerated.AttendanceStatus;
 import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
+import org.somtech.security.AccessLevelService;
+import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.TotpService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -79,6 +81,12 @@ public class UserController {
 
     @Autowired
     private TotpService totpService;
+
+    @Autowired
+    private AccessLevelRepository accessLevelRepository;
+
+    @Autowired
+    private AccessLevelService accessLevelService;
 
     @Autowired
     @Qualifier("absenceRequestRateLimiter")
@@ -675,4 +683,12 @@ public class UserController {
         return ResponseEntity.ok().build();
     }
 
+    @GetMapping("/my-access-levels")
+    @RequiresAccessLevel(4)
+    @Operation(summary = "Get current user access levels", description = "Retrieves access levels for the current user")
+    @ApiResponse(responseCode = "200", description = "User access levels retrieved successfully")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<List<Integer>> getCurrentUserAccessLevels() {
+        return ResponseEntity.ok(accessLevelService.getUserAccessLevels());
+    }
 }

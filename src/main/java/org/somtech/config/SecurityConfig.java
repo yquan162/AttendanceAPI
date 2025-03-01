@@ -2,6 +2,8 @@ package org.somtech.config;
 
 import org.somtech.exception.CustomAccessDeniedHandler;
 import org.somtech.filter.IpRateLimitFilter;
+import org.somtech.security.AccessLevelService;
+import org.somtech.security.AccessLevelWebSecurityExpressionHandler;
 import org.somtech.security.CustomUserDetailsService;
 import org.somtech.security.JsonAuthenticationEntryPoint;
 import org.somtech.security.JwtAuthFilter;
@@ -11,11 +13,11 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
-import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -27,7 +29,7 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
-
+import org.springframework.security.authorization.AuthorizationDecision;
 
 /**
  * Security configuration with:
@@ -35,15 +37,18 @@ import java.util.List;
  * - CORS restricted to http://localhost:3000
  * - CSRF protection for browser clients
  * - Rate limiting on sensitive endpoints
- * - Role-based access control:
- *   - SYSADMIN: Full access
- *   - ADMIN: User management + meeting control
- *   - USER: Basic attendance tracking
+ * - Access level-based authorization
  */
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity
 public class SecurityConfig {
+
+    private final AccessLevelService accessLevelService;
+
+    public SecurityConfig(AccessLevelService accessLevelService) {
+        this.accessLevelService = accessLevelService;
+    }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
@@ -70,6 +75,11 @@ public class SecurityConfig {
     }
 
     @Bean
+    public AccessLevelWebSecurityExpressionHandler accessLevelWebSecurityExpressionHandler() {
+        return new AccessLevelWebSecurityExpressionHandler(accessLevelService);
+    }
+
+    @Bean
     public SecurityFilterChain filterChain(
             HttpSecurity http,
             JwtAuthFilter jwtAuthFilter,
@@ -80,6 +90,10 @@ public class SecurityConfig {
         // Set the name of the attribute the CsrfToken will be populated on
         requestHandler.setCsrfRequestAttributeName("_csrf");
 
+        // Set custom expression handler
+        http.setSharedObject(org.springframework.security.access.expression.SecurityExpressionHandler.class,
+                accessLevelWebSecurityExpressionHandler());
+
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -87,7 +101,8 @@ public class SecurityConfig {
                         .authenticationEntryPoint(authenticationEntryPoint())
                         .accessDeniedHandler(new CustomAccessDeniedHandler())
                 )
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(authorize -> authorize
+                        // Public endpoints
                         .requestMatchers(
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
@@ -100,15 +115,54 @@ public class SecurityConfig {
                                 "/api/auth/refresh",
                                 "/api/auth/password-reset",
                                 "/api/auth/validate").permitAll()
+
+                        // Authenticated endpoints
                         .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
 
-                        // Admin endpoints accessible to ADMIN, SYSADMIN, and LEAD
-                        // Restrict access in controller
-                        .requestMatchers("/api/admin/**").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
+                        // Access level 0-2 (SYSADMIN, ADMIN, LEAD)
+                        .requestMatchers("/api/admin/**").access((authenticationSupplier, context) -> {
+                            Authentication authentication = authenticationSupplier.get();
+                            return new AuthorizationDecision(
+                                    accessLevelService.hasAccessLevel(authentication, 0) ||
+                                            accessLevelService.hasAccessLevel(authentication, 1) ||
+                                            accessLevelService.hasAccessLevel(authentication, 2)
+                            );
+                        })
 
-                        // Subteam management
-                        .requestMatchers(HttpMethod.POST, "/api/subteams").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
-                        .requestMatchers(HttpMethod.PUT, "/api/subteams/**").hasAnyRole("ADMIN", "SYSADMIN", "LEAD")
+                        // Access level 0-1 (SYSADMIN, ADMIN)
+                        .requestMatchers("/api/admin/user-access/**").access((authenticationSupplier, context) -> {
+                            Authentication authentication = authenticationSupplier.get();
+                            return new AuthorizationDecision(
+                                    accessLevelService.hasAccessLevel(authentication, 0) ||
+                                            accessLevelService.hasAccessLevel(authentication, 1)
+                            );
+                        })
+
+                        // Access level 0 only (SYSADMIN)
+                        .requestMatchers("/api/admin/config/**", "/api/admin/crypto/**").access((authenticationSupplier, context) -> {
+                            Authentication authentication = authenticationSupplier.get();
+                            return new AuthorizationDecision(
+                                    accessLevelService.hasAccessLevel(authentication, 0)
+                            );
+                        })
+
+                        // Subteam management - access levels 0-2
+                        .requestMatchers(HttpMethod.POST, "/api/subteams").access((authenticationSupplier, context) -> {
+                            Authentication authentication = authenticationSupplier.get();
+                            return new AuthorizationDecision(
+                                    accessLevelService.hasAccessLevel(authentication, 0) ||
+                                            accessLevelService.hasAccessLevel(authentication, 1) ||
+                                            accessLevelService.hasAccessLevel(authentication, 2)
+                            );
+                        })
+                        .requestMatchers(HttpMethod.PUT, "/api/subteams/**").access((authenticationSupplier, context) -> {
+                            Authentication authentication = authenticationSupplier.get();
+                            return new AuthorizationDecision(
+                                    accessLevelService.hasAccessLevel(authentication, 0) ||
+                                            accessLevelService.hasAccessLevel(authentication, 1) ||
+                                            accessLevelService.hasAccessLevel(authentication, 2)
+                            );
+                        })
                         .requestMatchers("/api/subteams/{subteamId}/tasks/**").authenticated()
 
                         // TOTP and authentication endpoints

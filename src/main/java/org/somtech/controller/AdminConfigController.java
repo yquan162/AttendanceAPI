@@ -12,9 +12,9 @@ import org.somtech.dto.RegistrationConfigDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.somtech.repository.RegistrationConfigRepository;
+import org.somtech.security.RequiresAccessLevel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -26,7 +26,7 @@ import java.time.LocalDateTime;
         description = "Toggle API endpoint options"
 )
 @RequestMapping("/api/admin/config")
-@PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+@RequiresAccessLevel({0, 1})
 public class AdminConfigController {
 
     @Autowired

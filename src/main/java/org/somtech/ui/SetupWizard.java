@@ -81,7 +81,7 @@ public class SetupWizard {
             
             # Spring
             spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
-            spring.jpa.show-sql=true
+            spring.jpa.show-sql=false
             
             # Actuator endpoints for monitoring
             management.endpoints.web.exposure.include=health,info
