@@ -4,8 +4,6 @@ import com.googlecode.lanterna.TerminalSize;
 import com.googlecode.lanterna.gui2.*;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogBuilder;
 import com.googlecode.lanterna.gui2.dialogs.MessageDialogButton;
-import com.googlecode.lanterna.gui2.dialogs.FileDialogBuilder;
-import com.googlecode.lanterna.gui2.dialogs.DirectoryDialogBuilder;
 import com.googlecode.lanterna.screen.Screen;
 import com.googlecode.lanterna.screen.TerminalScreen;
 import com.googlecode.lanterna.terminal.DefaultTerminalFactory;
@@ -165,8 +163,11 @@ public class SetupWizard {
         PostgresCredentials credentials = getPostgresCredentials();
         String keyDirectory = getRsaKeyDirectory();
 
-        // Generate RSA keys if selected to do so during setup
+        // Normalize the key directory for storing in properties
         if (keyDirectory != null && !keyDirectory.equals("keys")) {
+            // Use standard directory separator for storage
+            keyDirectory = keyDirectory.replace('\\', '/');
+
             try {
                 generateRsaKeys(keyDirectory);
             } catch (Exception e) {
@@ -314,23 +315,32 @@ public class SetupWizard {
             return "keys"; // Use default location
         }
 
-        // Use a simpler approach for directory selection that doesn't rely on panel parent casting
+        // Create a reference to hold our directory selection
         AtomicReference<String> selectedDir = new AtomicReference<>(
-                Paths.get("keys").toAbsolutePath().toString());
+                new File("keys").getAbsolutePath());
         AtomicBoolean confirmed = new AtomicBoolean(false);
 
         try {
             // Simple text input for directory
             TextInputDialog directoryDialog = new TextInputDialog(
                     "RSA Key Directory",
-                    "Enter the full path where RSA keys should be stored:",
+                    "Enter the full path where RSA keys should be stored:\n" +
+                            "(Use forward slashes, even on Windows, e.g., C:/keys)",
                     selectedDir.get());
 
             String dirPath = directoryDialog.showDialog(textGUI);
 
             if (dirPath != null && !dirPath.isBlank()) {
-                selectedDir.set(dirPath);
-                confirmed.set(true);
+                // Validate the path
+                if (isValidPath(dirPath)) {
+                    selectedDir.set(dirPath);
+                    confirmed.set(true);
+                } else {
+                    showErrorMessage("Invalid Path",
+                            "The path contains invalid characters.\n" +
+                                    "Please use simple paths with forward slashes.");
+                    return "keys"; // Default if invalid
+                }
             }
 
             if (confirmed.get()) {
@@ -346,16 +356,31 @@ public class SetupWizard {
         }
     }
 
+    private static boolean isValidPath(String path) {
+        // Basic validation to catch problematic characters
+        // This is a simplified check - real validation depends on OS
+        return !path.contains("<") &&
+                !path.contains(">") &&
+                !path.contains("\"") &&
+                !path.contains("|") &&
+                !path.contains("?") &&
+                !path.contains("*");
+    }
+
     private static void generateRsaKeys(String directory) throws Exception {
-        Path keyDir = Paths.get(directory);
-        if (!Files.exists(keyDir)) {
-            Files.createDirectories(keyDir);
+        // Use File API for better cross-platform support
+        File keyDir = new File(directory);
+        if (!keyDir.exists()) {
+            boolean created = keyDir.mkdirs();
+            if (!created) {
+                throw new IOException("Could not create directory: " + directory);
+            }
         }
 
-        Path privateKeyPath = keyDir.resolve("jwt_private.key");
-        Path publicKeyPath = keyDir.resolve("jwt_public.key");
-        Path privateKeyPemPath = keyDir.resolve("jwt_private.pem");
-        Path publicKeyPemPath = keyDir.resolve("jwt_public.pem");
+        File privateKeyFile = new File(keyDir, "jwt_private.key");
+        File publicKeyFile = new File(keyDir, "jwt_public.key");
+        File privateKeyPemFile = new File(keyDir, "jwt_private.pem");
+        File publicKeyPemFile = new File(keyDir, "jwt_public.pem");
 
         // Generate key pair
         KeyPairGenerator keyGen = KeyPairGenerator.getInstance("RSA");
@@ -364,24 +389,24 @@ public class SetupWizard {
 
         // Save private key in DER format
         PKCS8EncodedKeySpec privateKeySpec = new PKCS8EncodedKeySpec(keyPair.getPrivate().getEncoded());
-        Files.write(privateKeyPath, privateKeySpec.getEncoded());
-        setRestrictedPermissions(privateKeyPath.toFile());
+        Files.write(privateKeyFile.toPath(), privateKeySpec.getEncoded());
+        setRestrictedPermissions(privateKeyFile);
 
         // Save public key in DER format
         X509EncodedKeySpec publicKeySpec = new X509EncodedKeySpec(keyPair.getPublic().getEncoded());
-        Files.write(publicKeyPath, publicKeySpec.getEncoded());
+        Files.write(publicKeyFile.toPath(), publicKeySpec.getEncoded());
 
         // Save PEM versions for interoperability
-        savePemFile(privateKeyPemPath, "PRIVATE KEY", keyPair.getPrivate().getEncoded());
-        setRestrictedPermissions(privateKeyPemPath.toFile());
-        savePemFile(publicKeyPemPath, "PUBLIC KEY", keyPair.getPublic().getEncoded());
+        savePemFile(privateKeyPemFile, "PRIVATE KEY", keyPair.getPrivate().getEncoded());
+        setRestrictedPermissions(privateKeyPemFile);
+        savePemFile(publicKeyPemFile, "PUBLIC KEY", keyPair.getPublic().getEncoded());
 
-        log.info("RSA key pair generated in: {}", keyDir);
+        log.info("RSA key pair generated in: {}", keyDir.getAbsolutePath());
 
         // Show confirmation
         new MessageDialogBuilder()
                 .setTitle("RSA Keys Generated")
-                .setText("RSA key pair successfully generated in:\n" + keyDir)
+                .setText("RSA key pair successfully generated in:\n" + keyDir.getAbsolutePath())
                 .addButton(MessageDialogButton.OK)
                 .build()
                 .showDialog(textGUI);
@@ -404,7 +429,7 @@ public class SetupWizard {
         }
     }
 
-    private static void savePemFile(Path path, String type, byte[] encoded) throws IOException {
+    private static void savePemFile(File file, String type, byte[] encoded) throws IOException {
         String encodedKey = Base64.getEncoder().encodeToString(encoded);
         StringBuilder pemBuilder = new StringBuilder();
         pemBuilder.append("-----BEGIN ").append(type).append("-----\n");
@@ -416,7 +441,7 @@ public class SetupWizard {
         }
 
         pemBuilder.append("-----END ").append(type).append("-----\n");
-        Files.writeString(path, pemBuilder.toString());
+        Files.writeString(file.toPath(), pemBuilder.toString());
     }
 
     /**

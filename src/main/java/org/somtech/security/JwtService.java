@@ -71,29 +71,35 @@ public class JwtService {
     @PostConstruct
     public void init() {
         try {
-            Path keyDirPath = Paths.get(keyDirectory);
-            Path privateKeyPath = keyDirPath.resolve(privateKeyFilename);
-            Path publicKeyPath = keyDirPath.resolve(publicKeyFilename);
+            // Handle path creation safely, accounting for Windows path issues
+            File keyDirFile = new File(keyDirectory);
+
+            // Ensure directory exists
+            if (!keyDirFile.exists()) {
+                boolean created = keyDirFile.mkdirs();
+                if (created) {
+                    logger.info("Created key directory: {}", keyDirFile.getAbsolutePath());
+                } else {
+                    logger.warn("Could not create key directory: {}", keyDirFile.getAbsolutePath());
+                }
+            }
+
+            // Use File objects to handle paths safely across operating systems
+            File privateKeyFile = new File(keyDirFile, privateKeyFilename);
+            File publicKeyFile = new File(keyDirFile, publicKeyFilename);
 
             // Check if keys exist
-            boolean keysExist = Files.exists(privateKeyPath) && Files.exists(publicKeyPath);
-
-            // Create directory if it doesn't exist
-            if (!Files.exists(keyDirPath)) {
-                Files.createDirectories(keyDirPath);
-                logger.info("Created key directory: {}", keyDirPath);
-                keysExist = false;
-            }
+            boolean keysExist = privateKeyFile.exists() && publicKeyFile.exists();
 
             // Generate keys if they don't exist
             if (!keysExist) {
-                logger.info("RSA keys not found. Generating new {} bit key pair in: {}", keySize, keyDirPath);
-                generateAndSaveKeyPair(privateKeyPath, publicKeyPath, keySize);
+                logger.info("RSA keys not found. Generating new {} bit key pair in: {}", keySize, keyDirFile.getAbsolutePath());
+                generateAndSaveKeyPair(privateKeyFile.toPath(), publicKeyFile.toPath(), keySize);
                 logger.info("Generated RSA key pair successfully");
             }
 
             // Load keys
-            loadRsaKeys(privateKeyPath, publicKeyPath);
+            loadRsaKeys(privateKeyFile.toPath(), publicKeyFile.toPath());
             logger.info("JWT Service initialized with {} algorithm using {} bit RSA keys", algorithm, keySize);
 
         } catch (Exception e) {
