@@ -22,8 +22,6 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.sql.SQLException;
 import java.util.Base64;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 public class SetupWizard {
     private static final Logger log = LoggerFactory.getLogger(SetupWizard.class);
@@ -316,38 +314,33 @@ public class SetupWizard {
         }
 
         // Create a reference to hold our directory selection
-        AtomicReference<String> selectedDir = new AtomicReference<>(
-                new File("keys").getAbsolutePath());
-        AtomicBoolean confirmed = new AtomicBoolean(false);
+        String initialDir = new File("keys").getAbsolutePath();
+        String selectedPath = null;
 
         try {
-            // Simple text input for directory
-            TextInputDialog directoryDialog = new TextInputDialog(
-                    "RSA Key Directory",
-                    "Enter the full path where RSA keys should be stored:\n" +
-                            "(Use forward slashes, even on Windows, e.g., C:/keys)",
-                    selectedDir.get());
+            // Use our new directory browser dialog!
+            DirectoryBrowserDialog browser = new DirectoryBrowserDialog(
+                    "Select RSA Key Directory",
+                    "Use keyboard to navigate and select a directory for RSA key storage:",
+                    initialDir);
 
-            String dirPath = directoryDialog.showDialog(textGUI);
+            selectedPath = browser.showDialog(textGUI);
 
-            if (dirPath != null && !dirPath.isBlank()) {
-                // Validate the path
-                if (isValidPath(dirPath)) {
-                    selectedDir.set(dirPath);
-                    confirmed.set(true);
-                } else {
-                    showErrorMessage("Invalid Path",
-                            "The path contains invalid characters.\n" +
-                                    "Please use simple paths with forward slashes.");
-                    return "keys"; // Default if invalid
-                }
+            // If user cancelled, use the default
+            if (selectedPath == null) {
+                showErrorMessage("Directory Selection Cancelled",
+                        "No directory selected. Using default directory.");
+                return "keys";
             }
 
-            if (confirmed.get()) {
-                return selectedDir.get();
-            } else {
-                return "keys"; // Default if canceled
+            if (!isValidPath(selectedPath)) {
+                showErrorMessage("Invalid Path",
+                        "The path contains invalid characters.\n" +
+                                "Please use simple paths with forward slashes.");
+                return "keys"; // Default if invalid
             }
+
+            return selectedPath;
         } catch (Exception e) {
             log.error("Error in RSA key directory dialog: {}", e.getMessage());
             showErrorMessage("Error", "Could not get key directory: " + e.getMessage() +
@@ -442,58 +435,6 @@ public class SetupWizard {
 
         pemBuilder.append("-----END ").append(type).append("-----\n");
         Files.writeString(file.toPath(), pemBuilder.toString());
-    }
-
-    /**
-     * Simple dialog for text input
-     */
-    private static class TextInputDialog {
-        private final String title;
-        private final String description;
-        private final String initialValue;
-
-        public TextInputDialog(String title, String description, String initialValue) {
-            this.title = title;
-            this.description = description;
-            this.initialValue = initialValue;
-        }
-
-        public String showDialog(WindowBasedTextGUI textGUI) {
-            BasicWindow window = new BasicWindow(title);
-            Panel panel = new Panel();
-            panel.setLayoutManager(new GridLayout(1));
-
-            panel.addComponent(new Label(description));
-
-            final TextBox textBox = new TextBox(new TerminalSize(60, 1));
-            textBox.setText(initialValue);
-            panel.addComponent(textBox);
-
-            Panel buttonPanel = new Panel();
-            buttonPanel.setLayoutManager(new GridLayout(2));
-
-            final AtomicReference<String> result = new AtomicReference<>();
-
-            Button okButton = new Button("OK", () -> {
-                result.set(textBox.getText());
-                window.close();
-            });
-
-            Button cancelButton = new Button("Cancel", () -> {
-                result.set(null);
-                window.close();
-            });
-
-            buttonPanel.addComponent(okButton);
-            buttonPanel.addComponent(cancelButton);
-            panel.addComponent(buttonPanel);
-
-            window.setComponent(panel);
-            window.setHints(java.util.Arrays.asList(Window.Hint.CENTERED));
-
-            textGUI.addWindowAndWait(window);
-            return result.get();
-        }
     }
 
     private static class PostgresCredentials {

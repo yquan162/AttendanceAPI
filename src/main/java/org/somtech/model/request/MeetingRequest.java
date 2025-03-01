@@ -1,9 +1,6 @@
 package org.somtech.model.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 public class MeetingRequest {
     private String meetingType; // "GENERAL", "SUBTEAM", or "TEAM_GENERAL"
@@ -38,17 +35,31 @@ public class MeetingRequest {
         this.subteam = subteam;
     }
 
-    public String getName() { return name; }
+    public String getName() {
+        return name;
+    }
 
-    public void setName(String name) { this.name = name; }
+    public void setName(String name) {
+        this.name = name;
+    }
 
-    public String getCustomTypeName() { return customTypeName; }
+    public String getCustomTypeName() {
+        return customTypeName;
+    }
 
-    public String getCustomCategory() { return customCategory; }
+    public String getCustomCategory() {
+        return customCategory;
+    }
 
-    public void setCustomCategory(String customCategory) { this.customCategory = customCategory; }
+    public void setCustomCategory(String customCategory) {
+        this.customCategory = customCategory;
+    }
 
-    public Integer getPoints() { return points; }
+    public Integer getPoints() {
+        return points;
+    }
 
-    public void setPoints(Integer points) { this.points = points; }
+    public void setPoints(Integer points) {
+        this.points = points;
+    }
 }

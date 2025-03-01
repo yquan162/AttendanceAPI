@@ -9,6 +9,11 @@ public class UpdateRealNameRequest {
     private String realName;
 
     // Getters and setters
-    public String getRealName() { return realName; }
-    public void setRealName(String realName) { this.realName = realName; }
+    public String getRealName() {
+        return realName;
+    }
+
+    public void setRealName(String realName) {
+        this.realName = realName;
+    }
 }

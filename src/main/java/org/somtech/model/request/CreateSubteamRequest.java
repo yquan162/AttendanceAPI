@@ -7,4 +7,5 @@ public record CreateSubteamRequest(
         String name,
 
         String description
-) {}
+) {
+}

@@ -2,6 +2,7 @@ package org.somtech.model.request;
 
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.NotBlank;
+
 import java.time.LocalDateTime;
 
 public record SubtaskRequest(
@@ -12,4 +13,5 @@ public record SubtaskRequest(
 
         @Future(message = "Due date must be in the future")
         LocalDateTime dueDate
-) {}
+) {
+}
