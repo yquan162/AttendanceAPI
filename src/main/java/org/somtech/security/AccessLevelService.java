@@ -63,41 +63,29 @@ public class AccessLevelService {
             return false;
         }
 
-        // Get username from authentication
         String username = authentication.getName();
-
-        // Get user by username
         Optional<User> userOpt = userRepository.findByUsername(username);
-
         if (userOpt.isEmpty()) {
             return false;
         }
-
         User user = userOpt.get();
 
-        // Check user-specific access levels first
-        if (userAccessLevelRepository.existsByUser_IdAndAccessLevel_Level(user.getId(), level)) {
-            return true;
-        }
-
-        // Check if user has a higher level (lower number)
+        // Check if user has any direct access level <= required level
         List<UserAccessLevel> userLevels = userAccessLevelRepository.findByUser_Id(user.getId());
         if (userLevels.stream().anyMatch(ual -> ual.getAccessLevel().getLevel() <= level)) {
             return true;
         }
 
-        // If no user-specific level grants access, check role-based access
+        // Check role-based access levels
         Collection<? extends GrantedAuthority> authorities = authentication.getAuthorities();
         Set<String> roles = authorities.stream()
                 .map(GrantedAuthority::getAuthority)
                 .collect(Collectors.toSet());
 
-        // Get all access levels assigned to these roles
         List<RoleAccessLevel> roleLevels = roleAccessLevelRepository.findByRoles(roles);
 
-        // Check if any roles have the required access level or lower (lower = higher privilege)
         return roleLevels.stream()
-                .anyMatch(roleLevel -> roleLevel.getAccessLevel().getLevel() <= level);
+                .anyMatch(ral -> ral.getAccessLevel().getLevel() <= level);
     }
 
     /**
