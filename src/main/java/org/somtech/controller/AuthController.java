@@ -160,8 +160,8 @@ public class AuthController {
                 .orElse(true); // Default to enabled if not found
 
         if (!registrationEnabled) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("message", "User registration is currently disabled"));
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "User registration is currently disabled");
         }
 
         if (customUserDetailsService.userExists(request.getUsername())) {

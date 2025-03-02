@@ -217,12 +217,10 @@ public class AdminController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         if (user.getRole().equals("ROLE_SYSADMIN")) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Cannot delete sysadmin user"));
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot delete sysadmin user");
         }
         if (user.getId() == 2) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("error", "Cannot delete original admin user"));
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot delete original admin user");
         }
 
         userRepository.delete(user);
