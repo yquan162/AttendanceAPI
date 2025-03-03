@@ -12,6 +12,9 @@ import org.somtech.dto.UserAccessLevelDto;
 import org.somtech.security.AccessLevelService;
 import org.somtech.security.RequiresAccessLevel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -47,6 +50,10 @@ public class UserAccessLevelController {
     @ApiResponse(responseCode = "409", description = "User already has this access level")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1})  // Only SYSADMIN and ADMIN can assign access levels
+    @Caching(evict = {
+            @CacheEvict(value = "userAccessLevels", key = "#userId"),
+            @CacheEvict(value = "usersWithAccessLevel", key = "#level")
+    })
     public ResponseEntity<UserAccessLevelDto> assignAccessLevelToUser(
             @Parameter(description = "User ID", example = "42")
             @PathVariable Long userId,
@@ -74,6 +81,10 @@ public class UserAccessLevelController {
     @ApiResponse(responseCode = "404", description = "User or access level not found")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1})  // Only SYSADMIN and ADMIN can remove access levels
+    @Caching(evict = {
+            @CacheEvict(value = "userAccessLevels", key = "#userId"),
+            @CacheEvict(value = "usersWithAccessLevel", key = "#level")
+    })
     public ResponseEntity<Map<String, String>> removeAccessLevelFromUser(
             @Parameter(description = "User ID", example = "42")
             @PathVariable Long userId,
@@ -101,6 +112,7 @@ public class UserAccessLevelController {
     @ApiResponse(responseCode = "404", description = "User not found")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1, 2})  // SYSADMIN, ADMIN, and LEAD can view user access levels
+    @Cacheable(value = "userAccessLevels", key = "#userId")
     public ResponseEntity<List<UserAccessLevelDto>> getUserAccessLevels(
             @Parameter(description = "User ID", example = "42")
             @PathVariable Long userId) {
@@ -121,6 +133,7 @@ public class UserAccessLevelController {
     @ApiResponse(responseCode = "404", description = "Access level not found")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1})  // Only SYSADMIN and ADMIN can view all users with a specific access level
+    @Cacheable(value = "usersWithAccessLevel", key = "#level")
     public ResponseEntity<List<UserAccessLevelDto>> getUsersWithAccessLevel(
             @Parameter(description = "Access level number", example = "2")
             @PathVariable int level) {

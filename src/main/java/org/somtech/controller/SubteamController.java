@@ -20,6 +20,9 @@ import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.SubteamService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -65,6 +68,7 @@ public class SubteamController {
     @PostMapping
     @Operation(summary = "Create a new subteam")
     @SecurityRequirement(name = "Bearer Authentication")
+    @CacheEvict(value = "subteamList", allEntries = true)
     public ResponseEntity<SubteamResponse> createSubteam(@Valid @RequestBody CreateSubteamRequest request) {
         Subteam subteam = subteamService.createSubteam(request.name(), request.description());
         List<SubteamResponse.UserInfo> emptyCoLeads = Collections.emptyList();
@@ -77,6 +81,7 @@ public class SubteamController {
     @GetMapping
     @Operation(summary = "List all subteams (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
+    @Cacheable(value = "subteamList", key = "{#page, #size}")
     @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubteamResponse>> getAllSubteams(
             @RequestParam(defaultValue = "0") int page,
@@ -119,6 +124,7 @@ public class SubteamController {
     @GetMapping("/{id}")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Get subteam details")
+    @Cacheable(value = "subteamDetails", key = "#id")
     @RequiresAccessLevel(4)
     public ResponseEntity<SubteamResponse> getSubteamById(@PathVariable Long id) {
         // Use a simple findById instead of findByIdWithCoLeads
@@ -151,6 +157,10 @@ public class SubteamController {
     @PutMapping("/{subteamId}/lead/{userId}")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Assign subteam lead")
+    @Caching(evict = {
+            @CacheEvict(value = "subteamDetails", key = "#subteamId"),
+            @CacheEvict(value = "subteamList", allEntries = true)
+    })
     public ResponseEntity<SubteamResponse> assignLead(
             @PathVariable Long subteamId,
             @PathVariable Long userId) {
@@ -234,6 +244,7 @@ public class SubteamController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @Cacheable(value = "subteamTasks", key = "{#subteamId, #status, #priority, #page, #size}")
     @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getSubteamTasks(
             @Parameter(description = "Subteam ID", example = "1")
@@ -351,6 +362,10 @@ public class SubteamController {
     @Operation(summary = "Remove subteam lead")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1})
+    @Caching(evict = {
+            @CacheEvict(value = "subteamDetails", key = "#subteamId"),
+            @CacheEvict(value = "subteamList", allEntries = true)
+    })
     public ResponseEntity<SubteamResponse> removeLead(@PathVariable Long subteamId) {
         subteamService.removeLead(subteamId);
 

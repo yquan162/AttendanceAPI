@@ -84,7 +84,7 @@ public class SetupWizard {
             spring.jpa.show-sql=false
             
             # Actuator endpoints for monitoring
-            management.endpoints.web.exposure.include=health,info
+            management.endpoints.web.exposure.include=health,info,metrics,caches
             management.endpoint.health.show-details=when_authorized
             """;
 

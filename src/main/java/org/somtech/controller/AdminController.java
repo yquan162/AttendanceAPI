@@ -20,6 +20,9 @@ import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -143,6 +146,7 @@ public class AdminController {
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
     @RequiresAccessLevel({0, 1, 2})
+    @Cacheable(value = "userList", key = "{#page, #size, #sort}")
     public ResponseEntity<PaginatedResponse<?>> getAllUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -266,6 +270,7 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @CacheEvict(value = "userProfile", key = "#id")
     public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
         User user1 = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
@@ -337,6 +342,7 @@ public class AdminController {
                     )
             )
     })
+    @Cacheable(value = "pendingAbsences", key = "{#page, #size}")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getPendingAbsenceRequests(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -379,6 +385,7 @@ public class AdminController {
                     )
             )
     })
+    @CacheEvict(value = "pendingAbsences", allEntries = true)
     public ResponseEntity<AbsenceRequestDto> reviewAbsenceRequest(
             @PathVariable Long id,
             @RequestBody AbsenceRequestResponseDto response) {
@@ -471,6 +478,10 @@ public class AdminController {
             @ApiResponse(responseCode = "409", description = "Username exists")
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @Caching(evict = {
+            @CacheEvict(value = "userProfile", key = "#id"),
+            @CacheEvict(value = "userList", allEntries = true)
+    })
     public ResponseEntity<UserDto> updateUsername(
             @Parameter(description = "User ID", example = "1")
             @PathVariable Long id,
@@ -551,6 +562,7 @@ public class AdminController {
             description = "Update any user's email (Admin only, no TOTP required)",
             tags = {"Admin"}
     )
+    @CacheEvict(value = "userProfile", key = "#id")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<?> updateUserEmail(
             @PathVariable Long id,
@@ -588,6 +600,7 @@ public class AdminController {
             tags = {"Admin"}
     )
     @SecurityRequirement(name = "Bearer Authentication")
+    @CacheEvict(value = "userProfile", key = "#id")
     public ResponseEntity<?> updateUserRealName(
             @PathVariable Long id,
             @Valid @RequestBody UpdateRealNameRequest request) {
@@ -763,6 +776,7 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @Cacheable(value = "userProfile", key = "#identifier")
     public ResponseEntity<UserProfileDto> getUserProfile(
             @PathVariable String identifier) {
 

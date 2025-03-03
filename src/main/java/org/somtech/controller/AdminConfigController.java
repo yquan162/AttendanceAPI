@@ -14,6 +14,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.somtech.repository.RegistrationConfigRepository;
 import org.somtech.security.RequiresAccessLevel;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -72,6 +74,7 @@ public class AdminConfigController {
                     )
             )
     })
+    @CacheEvict(value = "registrationConfig", key = "'status'")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<RegistrationConfigDto> updateRegistrationStatus(
             @RequestBody @Valid RegistrationConfigDto configDto,
@@ -134,6 +137,7 @@ public class AdminConfigController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @Cacheable(value = "registrationConfig", key = "'status'")
     public ResponseEntity<RegistrationConfigDto> getRegistrationStatus() {
         RegistrationConfig config = configRepository.findById(1L)
                 .orElse(new RegistrationConfig()); // Return default if not found

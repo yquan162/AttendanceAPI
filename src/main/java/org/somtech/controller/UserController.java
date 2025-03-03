@@ -25,6 +25,9 @@ import org.somtech.repository.*;
 import org.somtech.security.AccessLevelService;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.TotpService;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -154,6 +157,10 @@ public class UserController {
                     )
             )
     })
+    @Caching(evict = {
+            @CacheEvict(value = "userAbsences", key = "#userDetails.username"),
+            @CacheEvict(value = "pendingAbsences", allEntries = true)
+    })
     @SecurityRequirement(name = "Bearer Authentication")
     public AbsenceRequestDto submitAbsenceRequest(
             @RequestBody AbsenceRequestSubmissionDto submission,
@@ -228,6 +235,7 @@ public class UserController {
                     )
             )
     })
+    @Cacheable(value = "userProfile", key = "#userDetails.username")
     @SecurityRequirement(name = "Bearer Authentication")
     public UserProfileDto getCurrentUser(
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -272,6 +280,7 @@ public class UserController {
             ),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
+    @Cacheable(value = "unattendedMeetings", key = "#userDetails.username")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<UnattendedMeetingDto>> getUnattendedMeetings(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -508,6 +517,7 @@ public class UserController {
     }
 
     @GetMapping("/me/attendance-history")
+    @Cacheable(value = "userAttendance", key = "{#userDetails.username, #page, #size}")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AttendanceHistoryDto>> getAttendanceHistory(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -543,6 +553,7 @@ public class UserController {
         return ResponseEntity.ok(new PaginatedResponse<>(attendancesPage, content, null));
     }
     @GetMapping("/me/absence-requests")
+    @Cacheable(value = "userAbsences", key = "#userDetails.username")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getAbsenceRequests(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -687,6 +698,7 @@ public class UserController {
     @RequiresAccessLevel(4)
     @Operation(summary = "Get current user access levels", description = "Retrieves access levels for the current user")
     @ApiResponse(responseCode = "200", description = "User access levels retrieved successfully")
+    @Cacheable(value = "userAccessLevels", key = "#userDetails.username")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<List<Integer>> getCurrentUserAccessLevels() {
         return ResponseEntity.ok(accessLevelService.getUserAccessLevels());

@@ -26,6 +26,9 @@ import org.somtech.repository.UserRepository;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.SubtaskService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -94,6 +97,11 @@ public class SubtaskController {
             )
     })
     @RequiresAccessLevel(3)
+    @Caching(evict = {
+            @CacheEvict(value = "subteamTasks", key = "{#subteamId, 'all'}"),
+            @CacheEvict(value = "subteamTasks", key = "{#subteamId, null, null, 0, 10}"),
+            @CacheEvict(value = "userTasks", allEntries = true)
+    })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubtaskResponse> createSubtask(
             @PathVariable Long subteamId,
@@ -168,6 +176,7 @@ public class SubtaskController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(4)
+    @Cacheable(value = "subteamTasks", key = "{#subteamId, 'all'}")
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getSubtasksBySubteam(
             @Parameter(description = "Subteam ID", example = "1")
             @PathVariable Long subteamId,
@@ -240,6 +249,7 @@ public class SubtaskController {
             @ApiResponse(responseCode = "200", description = "Status updated successfully"),
             @ApiResponse(responseCode = "404", description = "Subtask not found")
     })
+    @CacheEvict(value = {"subteamTasks", "userTasks"}, allEntries = true)
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubtaskResponse> updateStatus(
             @PathVariable Long taskId,
@@ -255,6 +265,7 @@ public class SubtaskController {
     @DeleteMapping("/api/tasks/{taskId}")
     @Operation(summary = "Delete subtask")
     @RequiresAccessLevel(3)
+    @CacheEvict(value = {"subteamTasks", "userTasks"}, allEntries = true)
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<Void> deleteSubtask(@PathVariable Long taskId) {
         if (!subtaskRepository.existsById(taskId)) {
@@ -276,6 +287,7 @@ public class SubtaskController {
     @GetMapping("/api/tasks/assigned-to-me")
     @Operation(summary = "Get tasks assigned to current user (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
+    @Cacheable(value = "userTasks", key = "{#userDetails.username, 'assigned'}")
     @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getMyTasks(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -303,6 +315,7 @@ public class SubtaskController {
     }
     @GetMapping("/api/tasks/created-by-me")
     @Operation(summary = "Get tasks created by current user (paginated)")
+    @Cacheable(value = "userTasks", key = "{#userDetails.username, 'created'}")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getTasksICreated(
             @AuthenticationPrincipal UserDetails userDetails,
