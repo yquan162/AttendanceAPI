@@ -1,15 +1,16 @@
 package org.somtech.config;
 
 import com.github.benmanes.caffeine.cache.Caffeine;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
-import org.springframework.cache.caffeine.CaffeineCacheManager;
+import org.springframework.cache.caffeine.CaffeineCache;
+import org.springframework.cache.support.SimpleCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Configuration
@@ -18,59 +19,77 @@ public class CacheConfig {
 
     @Bean
     public CacheManager cacheManager() {
-        CaffeineCacheManager cacheManager = new CaffeineCacheManager();
+        SimpleCacheManager cacheManager = new SimpleCacheManager();
+        List<Cache> caches = new ArrayList<>();
 
-        cacheManager.setCaffeine(Caffeine.newBuilder()
-                .maximumSize(500)
-                .expireAfterWrite(10, TimeUnit.MINUTES)
-                .recordStats());
+        // Add caches with custom configurations
+        caches.add(new CaffeineCache("accessLevels",
+                Caffeine.newBuilder()
+                        .maximumSize(100)
+                        .expireAfterWrite(6, TimeUnit.HOURS)
+                        .recordStats()
+                        .build()));
 
-        // Create cache specifications with different TTLs
-        Map<String, Caffeine<Object, Object>> cacheSpecs = new HashMap<>();
+        caches.add(new CaffeineCache("registrationConfig",
+                Caffeine.newBuilder()
+                        .maximumSize(10)
+                        .expireAfterWrite(1, TimeUnit.HOURS)
+                        .recordStats()
+                        .build()));
 
-        // Configuration data - longer TTL
-        cacheSpecs.put("accessLevels", Caffeine.newBuilder()
-                .maximumSize(100)
-                .expireAfterWrite(6, TimeUnit.HOURS));
-        cacheSpecs.put("registrationConfig", Caffeine.newBuilder()
-                .maximumSize(10)
-                .expireAfterWrite(1, TimeUnit.HOURS));
+        caches.add(new CaffeineCache("userProfile",
+                Caffeine.newBuilder()
+                        .maximumSize(500)
+                        .expireAfterWrite(15, TimeUnit.MINUTES)
+                        .recordStats()
+                        .build()));
 
-        // User data - medium TTL
-        cacheSpecs.put("userProfile", Caffeine.newBuilder()
-                .maximumSize(500)
-                .expireAfterWrite(15, TimeUnit.MINUTES));
-        cacheSpecs.put("userAccessLevels", Caffeine.newBuilder()
-                .maximumSize(500)
-                .expireAfterWrite(30, TimeUnit.MINUTES));
+        caches.add(new CaffeineCache("userAccessLevels",
+                Caffeine.newBuilder()
+                        .maximumSize(500)
+                        .expireAfterWrite(30, TimeUnit.MINUTES)
+                        .recordStats()
+                        .build()));
 
-        // Meeting data - shorter TTL for active data
-        cacheSpecs.put("meetingList", Caffeine.newBuilder()
-                .maximumSize(200)
-                .expireAfterWrite(10, TimeUnit.MINUTES));
-        cacheSpecs.put("meetingDetails", Caffeine.newBuilder()
-                .maximumSize(200)
-                .expireAfterWrite(5, TimeUnit.MINUTES));
+        caches.add(new CaffeineCache("meetingList",
+                Caffeine.newBuilder()
+                        .maximumSize(200)
+                        .expireAfterWrite(10, TimeUnit.MINUTES)
+                        .recordStats()
+                        .build()));
 
-        // QR codes - longer TTL
-        cacheSpecs.put("meetingQrCode", Caffeine.newBuilder()
-                .maximumSize(100)
-                .expireAfterWrite(24, TimeUnit.HOURS));
+        caches.add(new CaffeineCache("meetingDetails",
+                Caffeine.newBuilder()
+                        .maximumSize(200)
+                        .expireAfterWrite(5, TimeUnit.MINUTES)
+                        .recordStats()
+                        .build()));
 
-        // Set default spec for other caches
-        cacheManager.setCaffeine(Caffeine.newBuilder()
-                .maximumSize(500)
-                .expireAfterWrite(10, TimeUnit.MINUTES));
+        caches.add(new CaffeineCache("meetingQrCode",
+                Caffeine.newBuilder()
+                        .maximumSize(100)
+                        .expireAfterWrite(24, TimeUnit.HOURS)
+                        .recordStats()
+                        .build()));
 
-        // Register all cache names
-        cacheManager.setCacheNames(Arrays.asList(
-                "accessLevels", "accessLevelsByRole", "registrationConfig",
-                "userProfile", "userList", "meetingList", "meetingDetails",
-                "meetingQrCode", "subteamList", "subteamDetails", "subteamTasks",
-                "userTasks", "userAttendance", "userAbsences", "unattendedMeetings",
-                "userAccessLevels", "usersWithAccessLevel", "pendingAbsences"
-        ));
+        // Add default configuration for remaining caches
+        List<String> remainingCacheNames = List.of(
+                "accessLevelsByRole", "userList", "subteamList",
+                "subteamDetails", "subteamTasks", "userTasks",
+                "userAttendance", "userAbsences", "unattendedMeetings",
+                "usersWithAccessLevel", "pendingAbsences"
+        );
 
+        for (String cacheName : remainingCacheNames) {
+            caches.add(new CaffeineCache(cacheName,
+                    Caffeine.newBuilder()
+                            .maximumSize(500)
+                            .expireAfterWrite(10, TimeUnit.MINUTES)
+                            .recordStats()
+                            .build()));
+        }
+
+        cacheManager.setCaches(caches);
         return cacheManager;
     }
 }

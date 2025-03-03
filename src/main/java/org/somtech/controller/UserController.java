@@ -698,7 +698,9 @@ public class UserController {
     @RequiresAccessLevel(4)
     @Operation(summary = "Get current user access levels", description = "Retrieves access levels for the current user")
     @ApiResponse(responseCode = "200", description = "User access levels retrieved successfully")
-    @Cacheable(value = "userAccessLevels", key = "#userDetails.username")
+    @Cacheable(value = "userAccessLevels",
+            key = "#userDetails.username",
+            condition = "#userDetails != null")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<List<Integer>> getCurrentUserAccessLevels() {
         return ResponseEntity.ok(accessLevelService.getUserAccessLevels());

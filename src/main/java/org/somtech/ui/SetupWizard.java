@@ -86,6 +86,7 @@ public class SetupWizard {
             # Actuator endpoints for monitoring
             management.endpoints.web.exposure.include=health,info,metrics,caches
             management.endpoint.health.show-details=when_authorized
+            management.endpoint.metrics.enabled=true
             """;
 
     public static void runSetupIfNeeded() throws IOException {
