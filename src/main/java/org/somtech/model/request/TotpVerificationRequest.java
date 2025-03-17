@@ -7,4 +7,5 @@ public record TotpVerificationRequest(
         @NotBlank
         @Schema(description = "TOTP code")
         String code
-) {}
+) {
+}

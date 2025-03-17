@@ -2,6 +2,7 @@ package org.somtech.exception;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -18,7 +19,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @ControllerAdvice
@@ -68,19 +71,6 @@ public class GlobalExceptionHandler {
             ResponseStatusException ex, HttpServletRequest request) {
 
         HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
-
-        if (ex.getReason() != null && ex.getReason().contains("TOTP")) {
-            return ResponseEntity.status(ex.getStatusCode())
-                    .body(new ErrorResponse(
-                            Instant.now(),
-                            ex.getStatusCode().value(),
-                            "TOTP Validation Failed",
-                            ex.getReason(),
-                            request.getRequestURI(),
-                            null
-                    ));
-        }
-
         return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON)
                 .body(new ErrorResponse(
                         Instant.now(),
@@ -178,6 +168,35 @@ public class GlobalExceptionHandler {
                         request.getRequestURI(),
                         null
                 ));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(
+            DataIntegrityViolationException ex) {
+
+        String errorMessage = ex.getMostSpecificCause().getMessage();
+        String userFriendlyMessage = "A database constraint was violated.";
+
+        // Extract more specific information from error message
+        if (errorMessage.contains("unique_constraint") || errorMessage.contains("Unique index") ||
+                errorMessage.contains("unique constraint") || errorMessage.contains("duplicate key")) {
+
+            if (errorMessage.contains("subteam") && errorMessage.contains("name")) {
+                userFriendlyMessage = "A subteam with this name already exists.";
+            } else if (errorMessage.contains("username")) {
+                userFriendlyMessage = "This username is already taken.";
+            } else if (errorMessage.contains("email")) {
+                userFriendlyMessage = "This email address is already in use.";
+            }
+        }
+
+        Map<String, Object> errorResponse = new HashMap<>();
+        errorResponse.put("timestamp", Instant.now().toString());
+        errorResponse.put("status", HttpStatus.CONFLICT.value());
+        errorResponse.put("error", "Conflict");
+        errorResponse.put("message", userFriendlyMessage);
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse);
     }
 
     @ExceptionHandler(Exception.class)

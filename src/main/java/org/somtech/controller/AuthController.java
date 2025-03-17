@@ -17,19 +17,14 @@ import org.somtech.dto.*;
 import org.somtech.exception.GlobalExceptionHandler;
 import org.somtech.exception.QrGenerationException;
 import org.somtech.exception.TotpNotInitializedException;
+import org.somtech.model.entity.RefreshToken;
 import org.somtech.model.entity.User;
-import org.somtech.model.request.AuthRequest;
-import org.somtech.model.request.RegisterRequest;
-import org.somtech.model.request.TotpPasswordResetRequest;
-import org.somtech.model.request.TotpVerificationRequest;
+import org.somtech.model.request.*;
 import org.somtech.model.response.AuthResponse;
 import org.somtech.model.response.TotpSetupResponse;
 import org.somtech.repository.RegistrationConfigRepository;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.CustomUserDetailsService;
-import org.somtech.security.JwtService;
-import org.somtech.security.PasswordResetService;
-import org.somtech.security.TotpService;
+import org.somtech.security.*;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -51,7 +46,7 @@ import java.util.concurrent.TimeUnit;
 @RequestMapping("/api/auth")
 @Tag(
         name = "Authentication",
-        description = "User registration and JWT token generation"
+        description = "User registration, login, and token management"
 )
 public class AuthController {
     private final Log logger = LogFactory.getLog(AuthController.class);
@@ -65,6 +60,8 @@ public class AuthController {
     @Autowired
     private JwtService jwtService;
 
+    @Autowired
+    private RefreshTokenService refreshTokenService;
 
     @Autowired
     private UserRepository userRepository;
@@ -78,7 +75,10 @@ public class AuthController {
 
     private final RateLimiter passwordResetRateLimiter;
 
+    private final RateLimiter refreshTokenRateLimiter;
+
     private final PasswordResetService passwordResetService;
+
     @Autowired
     private final RegistrationConfigRepository registrationConfigRepository;
 
@@ -87,14 +87,17 @@ public class AuthController {
             @Qualifier("loginRateLimiter") RateLimiter loginRateLimiter,
             @Qualifier("registrationRateLimiter") RateLimiter registrationRateLimiter,
             @Qualifier("passwordResetRequestRateLimiter") RateLimiter passwordResetRateLimiter,
-            PasswordResetService passwordResetService, RegistrationConfigRepository registrationConfigRepository
+            @Qualifier("refreshTokenRateLimiter") RateLimiter refreshTokenRateLimiter,
+            PasswordResetService passwordResetService,
+            RegistrationConfigRepository registrationConfigRepository
     ){
         this.loginRateLimiter = loginRateLimiter;
         this.registrationRateLimiter = registrationRateLimiter;
         this.passwordResetRateLimiter = passwordResetRateLimiter;
+        this.refreshTokenRateLimiter = refreshTokenRateLimiter;
         this.passwordResetService = passwordResetService;
         this.registrationConfigRepository = registrationConfigRepository;
-    };
+    }
 
     // Register Endpoint
     @PostMapping("/register")
@@ -181,10 +184,9 @@ public class AuthController {
         ));
     }
 
-
     @Operation(
             summary = "Authenticate user",
-            description = "Generate JWT token for authenticated users",
+            description = "Generate JWT access and refresh tokens for authenticated users",
             tags = {"Authentication"}
     )
     @ApiResponses({
@@ -198,8 +200,10 @@ public class AuthController {
                                     name = "success",
                                     value = """
                 {
-                    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-                    "type": "Bearer"
+                    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "refreshToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "tokenType": "Bearer",
+                    "expiresIn": 14400
                 }"""
                             )
                     )
@@ -246,27 +250,159 @@ public class AuthController {
             )
     })
     @PostMapping("/login")
-        public AuthResponse login(@Valid @RequestBody AuthRequest request,
-            HttpServletRequest servletRequest){
+    public AuthResponse login(@Valid @RequestBody AuthRequest request,
+                              HttpServletRequest servletRequest){
 
-            loginRateLimiter.acquire();
-            boolean result = loginRateLimiter.tryAcquire(2, 50, TimeUnit.MILLISECONDS);
-            if (!result) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
-            }
-            try {
-                authenticationManager.authenticate(
-                        new UsernamePasswordAuthenticationToken(
-                                request.getUsername(),
-                                request.getPassword()
-                        )
-                );
-                return new AuthResponse(jwtService.generateToken(request.getUsername()));
-            } catch (BadCredentialsException e) {
-                logger.warn(String.format("Failed login attempt for user: %s", request.getUsername()));
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
-            }
+        loginRateLimiter.acquire();
+        boolean result = loginRateLimiter.tryAcquire(2, 50, TimeUnit.MILLISECONDS);
+        if (!result) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
         }
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            request.getUsername(),
+                            request.getPassword()
+                    )
+            );
+
+            // Generate access token
+            String accessToken = jwtService.generateAccessToken(request.getUsername());
+
+            // Generate refresh token
+            String clientIp = refreshTokenService.getClientIp(servletRequest);
+            RefreshToken refreshToken = refreshTokenService.createRefreshToken(request.getUsername(), clientIp);
+
+            return new AuthResponse(
+                    accessToken,
+                    refreshToken.getToken(),
+                    jwtService.getAccessTokenExpirationTime()
+            );
+        } catch (BadCredentialsException e) {
+            logger.warn(String.format("Failed login attempt for user: %s", request.getUsername()));
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+        }
+    }
+
+    @Operation(
+            summary = "Refresh access token",
+            description = "Obtain a new access token using a valid refresh token",
+            tags = {"Authentication"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Token refreshed successfully",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = AuthResponse.class),
+                            examples = @ExampleObject(
+                                    value = """
+                {
+                    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+                    "refreshToken": "NEW_REFRESH_TOKEN",
+                    "tokenType": "Bearer",
+                    "expiresIn": 14400
+                }"""
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid request format",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Bad Request\", \"message\": \"Refresh token is required\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "401",
+                    description = "Invalid or expired refresh token",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Invalid refresh token\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "429",
+                    description = "Too many requests",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Too Many Requests\", \"message\": null}"
+                            )
+                    )
+            )
+    })
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refreshToken(
+            @Valid @RequestBody RefreshTokenRequest request,
+            HttpServletRequest servletRequest) {
+
+        // Apply rate limiting
+        refreshTokenRateLimiter.acquire();
+        boolean result = refreshTokenRateLimiter.tryAcquire(1, 50, TimeUnit.MILLISECONDS);
+        if (!result) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS);
+        }
+
+        // Extract IP address
+        String clientIp = refreshTokenService.getClientIp(servletRequest);
+
+        // Validate refresh token and get username
+        String username = refreshTokenService.validateRefreshToken(request.getRefreshToken(), clientIp);
+
+        // Generate new access token
+        String accessToken = jwtService.generateAccessToken(username);
+
+        // Generate new refresh token
+        RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(username, clientIp);
+
+        // Return the new tokens
+        AuthResponse response = new AuthResponse(
+                accessToken,
+                newRefreshToken.getToken(),
+                jwtService.getAccessTokenExpirationTime()
+        );
+
+        return ResponseEntity.ok(response);
+    }
+
+    @Operation(
+            summary = "Revoke refresh token",
+            description = "Invalidate a refresh token (logout)",
+            tags = {"Authentication"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Token revoked successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "Invalid request format"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Refresh token not found"
+            )
+    })
+    @PostMapping("/logout")
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<Void> logout(
+            @Valid @RequestBody RefreshTokenRequest request,
+            HttpServletRequest servletRequest) {
+
+        String clientIp = refreshTokenService.getClientIp(servletRequest);
+        refreshTokenService.revokeRefreshToken(request.getRefreshToken(), clientIp);
+
+        return ResponseEntity.ok().build();
+    }
+
     @PostMapping("/totp/setup")
     @Operation(summary = "Initiate TOTP setup")
     @SecurityRequirement(name = "Bearer Authentication")
@@ -323,6 +459,7 @@ public class AuthController {
 
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid TOTP code");
     }
+
     @PostMapping("/password-reset")
     @Operation(summary = "Reset password with TOTP")
     @ApiResponses({
@@ -340,6 +477,7 @@ public class AuthController {
         );
         return ResponseEntity.ok().build();
     }
+
     @GetMapping(value = "/totp/qr", produces = MediaType.IMAGE_PNG_VALUE)
     @Operation(summary = "Get TOTP QR code as PNG")
     @ApiResponses({

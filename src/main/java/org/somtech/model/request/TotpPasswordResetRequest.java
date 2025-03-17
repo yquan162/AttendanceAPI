@@ -2,6 +2,7 @@ package org.somtech.model.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.somtech.validation.ValidPassword;
 
 public class TotpPasswordResetRequest {
     @NotBlank
@@ -13,26 +14,31 @@ public class TotpPasswordResetRequest {
     private String totpCode;
 
     @NotBlank
-    @Size(min = 8)
+    @ValidPassword
     private String newPassword;
 
     // Getters/setters
-    public String getUsername(){
+    public String getUsername() {
         return username;
     }
-    public void setUsername(String username){
+
+    public void setUsername(String username) {
         this.username = username;
     }
-    public String getTotpCode(){
+
+    public String getTotpCode() {
         return totpCode;
     }
-    public void setTotpCode(String totpCode){
+
+    public void setTotpCode(String totpCode) {
         this.totpCode = totpCode;
     }
-    public String getNewPassword(){
+
+    public String getNewPassword() {
         return newPassword;
     }
-    public void setNewPassword(String newPassword){
+
+    public void setNewPassword(String newPassword) {
         this.newPassword = newPassword;
     }
 }

@@ -5,7 +5,7 @@ ALTER TABLE users
 
 ALTER TABLE meeting
     ADD CONSTRAINT check_meeting_points
-        CHECK (points >= 1);
+        CHECK (points >= 0);
 
 ALTER TABLE absence_request
     ADD CONSTRAINT check_absence_status

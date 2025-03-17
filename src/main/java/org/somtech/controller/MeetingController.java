@@ -127,9 +127,9 @@ public class MeetingController {
             case CUSTOM:
                 // Use custom points if provided, otherwise default to 1
                 if (request.getPoints() != null) {
-                    if (request.getPoints() < 1) {
+                    if (request.getPoints() < 0) {
                         throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                                "Points must be at least 1 for custom meetings");
+                                "Points must be positive");
                     }
                     meeting.setPoints(request.getPoints());
                 }

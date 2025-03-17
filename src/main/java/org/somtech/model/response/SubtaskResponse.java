@@ -1,7 +1,6 @@
 package org.somtech.model.response;
 
 import org.somtech.model.entity.Subtask;
-import org.somtech.model.entity.SubtaskAssignee;
 import org.somtech.model.enumerated.SubtaskStatus;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
