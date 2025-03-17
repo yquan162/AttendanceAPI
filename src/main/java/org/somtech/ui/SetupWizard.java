@@ -47,8 +47,8 @@ public class SetupWizard {
             app.rate-limiter.refresh-token=10
             
             # IP-based rate limiting
-            app.rate-limiter.ip.max-requests=100
-            app.rate-limiter.ip.window-minutes=15
+            app.rate-limiter.ip.max-requests=32768
+            app.rate-limiter.ip.window-minutes=10
             app.rate-limiter.ip.block-minutes=30
             
             # Admin credentials
@@ -60,7 +60,7 @@ public class SetupWizard {
             
             # OpenAPI Configuration
             app.openapi.title=Attendance System API
-            app.openapi.version=0.4.0
+            app.openapi.version=1.0.0
             app.openapi.description=API documentation for Attendance System
             
             # Database Configuration
