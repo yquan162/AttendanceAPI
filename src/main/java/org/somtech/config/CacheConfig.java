@@ -40,7 +40,7 @@ public class CacheConfig {
         caches.add(new CaffeineCache("userProfile",
                 Caffeine.newBuilder()
                         .maximumSize(500)
-                        .expireAfterWrite(50, TimeUnit.MILLISECONDS)
+                        .expireAfterWrite(15, TimeUnit.MINUTES)
                         .recordStats()
                         .build()));
 

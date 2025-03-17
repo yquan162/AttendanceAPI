@@ -594,6 +594,7 @@ public class UserController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @CacheEvict(value = "userProfile", key = "#userDetails.username")
     public ResponseEntity<?> updateRealName(
             @Valid @RequestBody UpdateRealNameRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
