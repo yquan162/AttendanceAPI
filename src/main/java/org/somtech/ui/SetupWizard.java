@@ -47,8 +47,8 @@ public class SetupWizard {
             app.rate-limiter.refresh-token=10
             
             # IP-based rate limiting
-            app.rate-limiter.ip.max-requests=100
-            app.rate-limiter.ip.window-minutes=15
+            app.rate-limiter.ip.max-requests=32768
+            app.rate-limiter.ip.window-minutes=10
             app.rate-limiter.ip.block-minutes=30
             
             # Admin credentials
@@ -60,7 +60,7 @@ public class SetupWizard {
             
             # OpenAPI Configuration
             app.openapi.title=Attendance System API
-            app.openapi.version=0.4.0
+            app.openapi.version=1.0.0
             app.openapi.description=API documentation for Attendance System
             
             # Database Configuration
@@ -81,11 +81,12 @@ public class SetupWizard {
             
             # Spring
             spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.PostgreSQLDialect
-            spring.jpa.show-sql=true
+            spring.jpa.show-sql=false
             
             # Actuator endpoints for monitoring
-            management.endpoints.web.exposure.include=health,info
+            management.endpoints.web.exposure.include=health,info,metrics,caches
             management.endpoint.health.show-details=when_authorized
+            management.endpoint.metrics.enabled=true
             """;
 
     public static void runSetupIfNeeded() throws IOException {

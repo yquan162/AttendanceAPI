@@ -17,15 +17,18 @@ import org.somtech.model.response.PaginatedResponse;
 import org.somtech.model.response.SubtaskResponse;
 import org.somtech.model.response.SubteamResponse;
 import org.somtech.repository.*;
+import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.SubteamService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.Collections;
@@ -37,7 +40,7 @@ import java.util.stream.Collectors;
 @RestController
 @RequestMapping("/api/subteams")
 @Tag(name = "Subteam", description = "Subteam management operations")
-@PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN', 'LEAD')")
+@RequiresAccessLevel({0, 1, 2})
 public class SubteamController {
 
     private final SubteamRepository subteamRepository;
@@ -65,6 +68,7 @@ public class SubteamController {
     @PostMapping
     @Operation(summary = "Create a new subteam")
     @SecurityRequirement(name = "Bearer Authentication")
+    @CacheEvict(value = "subteamList", allEntries = true)
     public ResponseEntity<SubteamResponse> createSubteam(@Valid @RequestBody CreateSubteamRequest request) {
         Subteam subteam = subteamService.createSubteam(request.name(), request.description());
         List<SubteamResponse.UserInfo> emptyCoLeads = Collections.emptyList();
@@ -77,7 +81,8 @@ public class SubteamController {
     @GetMapping
     @Operation(summary = "List all subteams (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
-    @PreAuthorize("isAuthenticated()")
+    @Cacheable(value = "subteamList", key = "{#page, #size}")
+    @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubteamResponse>> getAllSubteams(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -119,7 +124,8 @@ public class SubteamController {
     @GetMapping("/{id}")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Get subteam details")
-    @PreAuthorize("isAuthenticated()")
+    @Cacheable(value = "subteamDetails", key = "#id")
+    @RequiresAccessLevel(4)
     public ResponseEntity<SubteamResponse> getSubteamById(@PathVariable Long id) {
         // Use a simple findById instead of findByIdWithCoLeads
         Subteam subteam = subteamRepository.findById(id)
@@ -151,6 +157,10 @@ public class SubteamController {
     @PutMapping("/{subteamId}/lead/{userId}")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Assign subteam lead")
+    @Caching(evict = {
+            @CacheEvict(value = "subteamDetails", key = "#subteamId"),
+            @CacheEvict(value = "subteamList", allEntries = true)
+    })
     public ResponseEntity<SubteamResponse> assignLead(
             @PathVariable Long subteamId,
             @PathVariable Long userId) {
@@ -234,7 +244,8 @@ public class SubteamController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @PreAuthorize("isAuthenticated()")
+    @Cacheable(value = "subteamTasks", key = "{#subteamId, #status, #priority, #page, #size}")
+    @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getSubteamTasks(
             @Parameter(description = "Subteam ID", example = "1")
             @PathVariable Long subteamId,
@@ -350,7 +361,11 @@ public class SubteamController {
     @DeleteMapping("/{subteamId}/lead")
     @Operation(summary = "Remove subteam lead")
     @SecurityRequirement(name = "Bearer Authentication")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+    @RequiresAccessLevel({0, 1})
+    @Caching(evict = {
+            @CacheEvict(value = "subteamDetails", key = "#subteamId"),
+            @CacheEvict(value = "subteamList", allEntries = true)
+    })
     public ResponseEntity<SubteamResponse> removeLead(@PathVariable Long subteamId) {
         subteamService.removeLead(subteamId);
 
@@ -383,7 +398,7 @@ public class SubteamController {
     @DeleteMapping("/{subteamId}/co-lead/{userId}")
     @Operation(summary = "Remove co-lead from subteam")
     @SecurityRequirement(name = "Bearer Authentication")
-    @PreAuthorize("hasAnyRole('ADMIN', 'SYSADMIN')")
+    @RequiresAccessLevel({0, 1})
     public ResponseEntity<SubteamResponse> removeCoLead(
             @PathVariable Long subteamId,
             @PathVariable Long userId) {
@@ -418,6 +433,7 @@ public class SubteamController {
     @DeleteMapping("/{subteamId}/member/{userId}")
     @Operation(summary = "Remove member from subteam")
     @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel(3)
     public ResponseEntity<SubteamResponse> removeMember(
             @PathVariable Long subteamId,
             @PathVariable Long userId) {

@@ -21,6 +21,7 @@ public class FlywayConfig {
                 .validateOnMigrate(true)
                 .load();
 
+        flyway.repair();
         flyway.migrate();
         return flyway;
     }

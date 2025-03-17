@@ -23,6 +23,9 @@ import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -99,6 +102,7 @@ public class MeetingController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @CacheEvict(value = {"meetingList", "meetingDetails"}, allEntries = true)
     public ResponseEntity<MeetingResponse> createMeeting(@Valid @RequestBody MeetingRequest request) {
         Meeting meeting = new Meeting();
         meeting.setName(request.getName());
@@ -192,6 +196,7 @@ public class MeetingController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @Cacheable(value = "meetingList", key = "{#page, #size, #sort}")
     public ResponseEntity<PaginatedResponse<MeetingDto>> getAllMeetings(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -270,6 +275,7 @@ public class MeetingController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/meetings/{token}")
+    @Cacheable(value = "meetingDetails", key = "{#token, #page, #size}")
     public ResponseEntity<PaginatedResponse<AttendanceDto>> getMeetingByToken(
             @Parameter(
                     description = "Unique meeting token from QR code",
@@ -339,6 +345,10 @@ public class MeetingController {
             @ApiResponse(responseCode = "404", description = "Meeting not found")
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @Caching(evict = {
+            @CacheEvict(value = "meetingList", allEntries = true),
+            @CacheEvict(value = "meetingDetails", key = "#token")
+    })
     public ResponseEntity<MeetingDto> updateMeetingStatus(
             @Parameter(description = "Meeting token", example = "550e8400-e29b-41d4-a716-446655440000")
             @PathVariable String token,
@@ -368,6 +378,7 @@ public class MeetingController {
                     description = "Meeting not found"
             )
     })
+    @Cacheable(value = "meetingQrCode", key = "#token")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<byte[]> getMeetingQRCode(@PathVariable String token) {
         return meetingRepository.findByToken(token)

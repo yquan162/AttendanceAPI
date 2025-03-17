@@ -6,7 +6,7 @@ plugins {
 }
 
 group = 'org.somtech'
-version = '0.4.x-dev-SNAPSHOT'
+version = '1.0.0-prod-SNAPSHOT'
 
 ext {
     flywayVersion = '10.11.0'  // Minimum version supporting PostgreSQL 17
@@ -70,6 +70,13 @@ dependencies {
 
     // Object mapper for JSON processing
     implementation 'com.fasterxml.jackson.core:jackson-databind'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+
+    // Spring Cache
+    implementation 'org.springframework.boot:spring-boot-starter-cache'
+
+    // Local Caching
+    implementation 'com.github.ben-manes.caffeine:caffeine'
 
 }
 

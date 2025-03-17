@@ -19,6 +19,8 @@ import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -108,6 +110,11 @@ public class AttendanceController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @PostMapping("/scan/{token}")
+    @Caching(evict = {
+            @CacheEvict(value = "userAttendance", key = "{#userDetails.username, 0, 10}"),
+            @CacheEvict(value = "unattendedMeetings", key = "#userDetails.username"),
+            @CacheEvict(value = "meetingDetails", key = "{#token, 0, 10}")
+    })
     public ResponseEntity<AttendanceResponse> scanQrCode(
             @PathVariable String token,
             @AuthenticationPrincipal UserDetails userDetails) {

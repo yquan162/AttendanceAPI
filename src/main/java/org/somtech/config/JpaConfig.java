@@ -1,6 +1,7 @@
 package org.somtech.config;
 
 import jakarta.persistence.EntityManagerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
@@ -18,6 +19,8 @@ import java.util.Properties;
 @EnableJpaRepositories(basePackages = "org.somtech.repository")
 @EnableTransactionManagement
 public class JpaConfig {
+    @Value("${spring.jpa.show-sql:false}")
+    private boolean showSql;
 
     @Bean
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(
@@ -43,7 +46,7 @@ public class JpaConfig {
                 "org.hibernate.boot.model.naming.ImplicitNamingStrategyJpaCompliantImpl");
 
         // Add debug logging for SQL statements
-        properties.setProperty("hibernate.show_sql", "true");
+        properties.setProperty("hibernate.show_sql", showSql ? "true" : "false");
         properties.setProperty("hibernate.format_sql", "true");
 
         em.setJpaProperties(properties);

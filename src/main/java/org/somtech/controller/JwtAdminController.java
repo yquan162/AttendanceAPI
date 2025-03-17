@@ -8,9 +8,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.security.JwtService;
+import org.somtech.security.RequiresAccessLevel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,7 +28,7 @@ import java.util.Map;
         name = "Admin - Cryptography",
         description = "JWT cryptography configuration and management"
 )
-@PreAuthorize("hasRole('ROLE_SYSADMIN')")
+@RequiresAccessLevel(0)
 public class JwtAdminController {
 
     private final JwtService jwtService;
