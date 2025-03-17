@@ -270,7 +270,11 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @CacheEvict(value = "userProfile", key = "#id")
+    @Caching(evict = {
+            @CacheEvict(value = "userProfile", key = "#id"), // Evict by ID
+            @CacheEvict(value = "userProfile", key = "#result.body.username"), // Evict by username
+            @CacheEvict(value = "userList", allEntries = true) // Clear all user list entries
+    })
     public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
         User user1 = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
