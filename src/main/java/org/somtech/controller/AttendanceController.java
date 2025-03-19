@@ -17,10 +17,9 @@ import org.somtech.model.response.AttendanceResponse;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
+import org.somtech.security.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +27,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -39,19 +37,27 @@ import java.util.concurrent.TimeUnit;
 @RequestMapping("/api/attendance")
 public class AttendanceController {
 
-    @Autowired
-    private MeetingRepository meetingRepository;
+    private final MeetingRepository meetingRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final UserRepository userRepository;
+    private final CacheService cacheService;
+    private final RateLimiter scanRateLimiter;
 
     @Autowired
-    private AttendanceRepository attendanceRepository;
+    public AttendanceController(
+            MeetingRepository meetingRepository,
+            AttendanceRepository attendanceRepository,
+            UserRepository userRepository,
+            CacheService cacheService,
+            @Qualifier("scanRateLimiter") RateLimiter scanRateLimiter) {
+        this.meetingRepository = meetingRepository;
+        this.attendanceRepository = attendanceRepository;
+        this.userRepository = userRepository;
+        this.cacheService = cacheService;
+        this.scanRateLimiter = scanRateLimiter;
+    }
 
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    @Qualifier("scanRateLimiter")
-    private RateLimiter scanRateLimiter;
-
+    @PostMapping("/scan/{token}")
     @Operation(
             summary = "Record attendance",
             description = "Scan QR code to register meeting attendance",
@@ -109,12 +115,6 @@ public class AttendanceController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @PostMapping("/scan/{token}")
-    @Caching(evict = {
-            @CacheEvict(value = "userAttendance", key = "{#userDetails.username, 0, 10}"),
-            @CacheEvict(value = "unattendedMeetings", key = "#userDetails.username"),
-            @CacheEvict(value = "meetingDetails", key = "{#token, 0, 10}")
-    })
     public ResponseEntity<AttendanceResponse> scanQrCode(
             @PathVariable String token,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -145,13 +145,20 @@ public class AttendanceController {
                     : "You have already recorded attendance for this meeting";
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
         }
+
         Attendance attendance = new Attendance();
         attendance.setUser(user);
         attendance.setMeeting(meeting);
         attendance.setTimestamp(LocalDateTime.now());
+        attendance.setStatus(AttendanceStatus.PRESENT);
 
         try {
             attendanceRepository.save(attendance);
+
+            // Clear relevant caches - UPDATED
+            cacheService.evictCacheEntry("meetingDetails", token);  // Use token here
+            cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
             return ResponseEntity.ok(new AttendanceResponse("Attendance recorded successfully"));
         } catch (DataIntegrityViolationException e) {
             // Handle the rare case of a race condition

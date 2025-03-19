@@ -19,10 +19,8 @@ import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
+import org.somtech.security.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -35,7 +33,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -48,44 +45,40 @@ import java.util.stream.Collectors;
 @RequiresAccessLevel({0, 1})
 public class AdminController {
 
-    @Autowired
-    private UserRepository userRepository;
-
-    @Autowired
-    private AbsenceRequestRepository absenceRequestRepository;
-
-    @Autowired
-    private AttendanceRepository attendanceRepository;
-
-    @Autowired
-    private MeetingRepository meetingRepository;
-
-    @Autowired
-    private SubteamRepository subteamRepository;
-
-    @Autowired
-    private SubtaskRepository subtaskRepository;
-
-    @Autowired
-    private SubteamCoLeadRepository subteamCoLeadRepository;
-
-    @Autowired
-    private SubteamMemberRepository subteamMemberRepository;
-
-    @Autowired
+    private final UserRepository userRepository;
+    private final AbsenceRequestRepository absenceRequestRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final MeetingRepository meetingRepository;
+    private final SubteamRepository subteamRepository;
+    private final SubtaskRepository subtaskRepository;
+    private final SubteamCoLeadRepository subteamCoLeadRepository;
+    private final SubteamMemberRepository subteamMemberRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CacheService cacheService;
 
     @Autowired
     public AdminController(
             UserRepository userRepository,
             AbsenceRequestRepository absenceRequestRepository,
             AttendanceRepository attendanceRepository,
-            PasswordEncoder passwordEncoder  // Add this parameter
+            PasswordEncoder passwordEncoder,
+            MeetingRepository meetingRepository,
+            SubteamRepository subteamRepository,
+            SubtaskRepository subtaskRepository,
+            SubteamCoLeadRepository subteamCoLeadRepository,
+            SubteamMemberRepository subteamMemberRepository,
+            CacheService cacheService
     ) {
         this.userRepository = userRepository;
         this.absenceRequestRepository = absenceRequestRepository;
         this.attendanceRepository = attendanceRepository;
-        this.passwordEncoder = passwordEncoder;  // Initialize here
+        this.passwordEncoder = passwordEncoder;
+        this.meetingRepository = meetingRepository;
+        this.subteamRepository = subteamRepository;
+        this.subtaskRepository = subtaskRepository;
+        this.subteamCoLeadRepository = subteamCoLeadRepository;
+        this.subteamMemberRepository = subteamMemberRepository;
+        this.cacheService = cacheService;
     }
 
     @Operation(
@@ -103,50 +96,19 @@ public class AdminController {
                     description = "Users retrieved",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = PaginatedResponse.class),
-                            examples = @ExampleObject(
-                                    value = """
-                {
-                    "content": [
-                        {
-                            "id": 1,
-                            "username": "john_doe",
-                            "role": "ROLE_USER",
-                            "realName": "John Doe",
-                            "email": "john@example.com"
-                        }
-                    ],
-                    "currentPage": 0,
-                    "pageSize": 10,
-                    "totalItems": 100,
-                    "totalPages": 10
-                }"""
-                            )
+                            schema = @Schema(implementation = PaginatedResponse.class)
                     )
             ),
             @ApiResponse(responseCode = "401",
-                    description = "Unauthorized",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
-                            )
-                    )
+                    description = "Unauthorized"
             ),
             @ApiResponse(responseCode = "403",
-                    description = "Insufficient privileges",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Insufficient privileges\", \"message\": null}"
-                            )
-                    )
+                    description = "Insufficient privileges"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @GetMapping("/users")
     @RequiresAccessLevel({0, 1, 2})
-    @Cacheable(value = "userList", key = "{#page, #size, #sort}")
     public ResponseEntity<PaginatedResponse<?>> getAllUsers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -176,9 +138,10 @@ public class AdminController {
                         user.getEmail()))
                 .toList();
 
-        return ResponseEntity.ok(new PaginatedResponse<>(usersPage, content, null));
-    }
+        PaginatedResponse<?> response = new PaginatedResponse<>(usersPage, content, null);
 
+        return ResponseEntity.ok(response);
+    }
 
     @Operation(
             summary = "Delete user",
@@ -186,33 +149,9 @@ public class AdminController {
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "User deleted"),
-            @ApiResponse(responseCode = "401",
-                    description = "Unauthorized",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
-                            )
-                    )
-            ),
-            @ApiResponse(responseCode = "403",
-                    description = "Insufficient privileges",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Insufficient privileges\", \"message\": null}"
-                            )
-                    )
-            ),
-            @ApiResponse(responseCode = "404",
-                    description = "User not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"User not found\", \"message\": \"User not found\"}" // Added message
-                            )
-                    )
-            )
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Insufficient privileges"),
+            @ApiResponse(responseCode = "404", description = "User not found")
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping("/users/{id}")
@@ -228,6 +167,8 @@ public class AdminController {
         }
 
         userRepository.delete(user);
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
         return ResponseEntity.ok().build();
     }
 
@@ -240,41 +181,17 @@ public class AdminController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Role updated successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = UserDto.class),
-                            examples = @ExampleObject(
-                                    value = "{\"id\": 1, \"username\": \"admin\", \"role\": \"ROLE_ADMIN\"}"
-                            )
-                    )
+                    description = "Role updated successfully"
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid role specified",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid role. Valid values: USER, ADMIN\"}" // Fixed message
-                            )
-                    )
+                    description = "Invalid role specified"
             ),
             @ApiResponse(responseCode = "404",
-                    description = "User not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"User not found\", \"message\": \"User not found\"}" // Added message
-                            )
-                    )
+                    description = "User not found"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @Caching(evict = {
-            @CacheEvict(value = "userProfile", key = "#id"), // Evict by ID
-            @CacheEvict(value = "userProfile", key = "#result.body.username"), // Evict by username
-            @CacheEvict(value = "userList", allEntries = true) // Clear all user list entries
-    })
     public ResponseEntity<UserDto> updateUserRole(@PathVariable Long id, @RequestBody RoleUpdateRequest roleUpdateRequest) {
         User user1 = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
@@ -298,6 +215,12 @@ public class AdminController {
                     // Ensure the role string starts with "ROLE_"
                     user.setRole(newRole.startsWith("ROLE_") ? newRole : "ROLE_" + newRole);
                     User updatedUser = userRepository.save(user);
+
+                    // Clear user caches - UPDATED
+                    cacheService.evictCacheEntry("userProfile", user.getId().toString());
+                    cacheService.evictCacheEntry("userAccessLevels", user.getUsername());
+                    cacheService.evictCacheEntry("userAccessLevels", id);
+
                     return ResponseEntity.ok(new UserDto(
                             updatedUser.getId(),
                             updatedUser.getUsername(),
@@ -315,38 +238,9 @@ public class AdminController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Pending requests with user details",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                      "content": [
-                                        {
-                                          "id": 1,
-                                          "meetingId": 5,
-                                          "meetingToken": "550e8400-e29b-41d4",
-                                          "meetingType": "GENERAL",
-                                          "meetingName": "Weekly Team Meeting",
-                                          "reason": "Medical appointment",
-                                          "status": "PENDING",
-                                          "createdAt": "2024-02-28T10:15:30",
-                                          "userId": 42,
-                                          "username": "john.doe",
-                                          "userRealName": "John Doe",
-                                          "userEmail": "john.doe@example.com"
-                                        }
-                                      ],
-                                      "currentPage": 0,
-                                      "pageSize": 10,
-                                      "totalItems": 1,
-                                      "totalPages": 1
-                                    }"""
-                            )
-                    )
+                    description = "Pending requests with user details"
             )
     })
-    @Cacheable(value = "pendingAbsences", key = "{#page, #size}")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getPendingAbsenceRequests(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -359,7 +253,9 @@ public class AdminController {
                 .map(AbsenceRequestDto::new)
                 .toList();
 
-        return ResponseEntity.ok(new PaginatedResponse<>(requestsPage, content, null));
+        PaginatedResponse<AbsenceRequestDto> response = new PaginatedResponse<>(requestsPage, content, null);
+
+        return ResponseEntity.ok(response);
     }
 
     @PutMapping("/absences/{id}")
@@ -371,25 +267,9 @@ public class AdminController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Request updated",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "id": 1,
-                                        "status": "APPROVED",
-                                        "adminComment": "Approved for medical reasons",
-                                        "userId": 42,
-                                        "username": "john.doe",
-                                        "userRealName": "John Doe",
-                                        "userEmail": "john.doe@example.com"
-                                    }"""
-                            )
-                    )
+                    description = "Request updated"
             )
     })
-    @CacheEvict(value = "pendingAbsences", allEntries = true)
     public ResponseEntity<AbsenceRequestDto> reviewAbsenceRequest(
             @PathVariable Long id,
             @RequestBody AbsenceRequestResponseDto response) {
@@ -401,6 +281,9 @@ public class AdminController {
             AbsenceStatus status = AbsenceStatus.valueOf(response.getStatus().toUpperCase());
             absenceRequest.setStatus(status);
             absenceRequest.setAdminComment(response.getAdminComment());
+
+            Long userId = absenceRequest.getUser().getId();
+            String username = absenceRequest.getUser().getUsername();
 
             if (status == AbsenceStatus.APPROVED) {
                 User user = absenceRequest.getUser();
@@ -424,6 +307,11 @@ public class AdminController {
             }
 
             AbsenceRequest updatedRequest = absenceRequestRepository.save(absenceRequest);
+
+            // Clear relevant caches - UPDATED
+            cacheService.clearCache("pendingAbsences");
+            cacheService.evictCacheEntry("userProfile", userId.toString());
+
             return ResponseEntity.ok(new AbsenceRequestDto(updatedRequest));
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid status");
@@ -458,7 +346,9 @@ public class AdminController {
                 .map(AbsenceRequestDto::new)
                 .collect(Collectors.toList());
 
-        return ResponseEntity.ok(new PaginatedResponse<>(absencePage, content, null));
+        PaginatedResponse<AbsenceRequestDto> response = new PaginatedResponse<>(absencePage, content, null);
+
+        return ResponseEntity.ok(response);
     }
 
     @PutMapping("/users/{id}/username")
@@ -470,22 +360,11 @@ public class AdminController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Username updated",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = UserDto.class),
-                            examples = @ExampleObject(
-                                    value = "{\"id\":1,\"username\":\"new_username\",\"role\":\"USER\"}"
-                            )
-                    )
+                    description = "Username updated"
             ),
             @ApiResponse(responseCode = "409", description = "Username exists")
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @Caching(evict = {
-            @CacheEvict(value = "userProfile", key = "#id"),
-            @CacheEvict(value = "userList", allEntries = true)
-    })
     public ResponseEntity<UserDto> updateUsername(
             @Parameter(description = "User ID", example = "1")
             @PathVariable Long id,
@@ -507,8 +386,16 @@ public class AdminController {
                     if (userRepository.existsByUsername(request.getNewUsername())) {
                         throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
                     }
+
+                    String oldUsername = user.getUsername();
                     user.setUsername(request.getNewUsername());
                     User updatedUser = userRepository.save(user);
+
+                    // Clear user caches - UPDATED
+                    cacheService.evictCacheEntry("userProfile", user.getId().toString());
+                    cacheService.evictCacheEntry("userAccessLevels", oldUsername);
+                    cacheService.evictCacheEntry("userAccessLevels", request.getNewUsername());
+
                     return ResponseEntity.ok(new UserDto(
                             updatedUser.getId(),
                             updatedUser.getUsername(),
@@ -527,13 +414,7 @@ public class AdminController {
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Password updated"),
             @ApiResponse(responseCode = "404",
-                    description = "User not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"User not found\", \"message\": null}"
-                            )
-                    )
+                    description = "User not found"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
@@ -560,13 +441,13 @@ public class AdminController {
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
+
     @PutMapping("/users/{id}/email")
     @Operation(
             summary = "Update user email",
             description = "Update any user's email (Admin only, no TOTP required)",
             tags = {"Admin"}
     )
-    @CacheEvict(value = "userProfile", key = "#id")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<?> updateUserEmail(
             @PathVariable Long id,
@@ -595,8 +476,12 @@ public class AdminController {
         user.setEmail(request.getEmail());
         userRepository.save(user);
 
+        // Clear user profile caches - UPDATED
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
         return ResponseEntity.ok().build();
     }
+
     @PutMapping("/users/{id}/real-name")
     @Operation(
             summary = "Update user real name",
@@ -604,7 +489,6 @@ public class AdminController {
             tags = {"Admin"}
     )
     @SecurityRequirement(name = "Bearer Authentication")
-    @CacheEvict(value = "userProfile", key = "#id")
     public ResponseEntity<?> updateUserRealName(
             @PathVariable Long id,
             @Valid @RequestBody UpdateRealNameRequest request) {
@@ -623,8 +507,12 @@ public class AdminController {
         user.setRealName(request.getRealName());
         userRepository.save(user);
 
+        // Clear user profile caches - UPDATED
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
         return ResponseEntity.ok().build();
     }
+
     @DeleteMapping("/attendance/{username}/{meetingToken}")
     @Operation(
             summary = "Remove attendance record",
@@ -638,12 +526,7 @@ public class AdminController {
             ),
             @ApiResponse(
                     responseCode = "404",
-                    description = "User/meeting not found or no attendance record",
-                    content = @Content(
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Not Found\", \"message\": \"User/Meeting not found or attendance record missing\"}"
-                            )
-                    )
+                    description = "User/meeting not found or no attendance record"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
@@ -681,8 +564,12 @@ public class AdminController {
                         }
                 );
 
+        // Clear relevant caches - UPDATED
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
         return ResponseEntity.ok().build();
     }
+
     @PostMapping("/attendance/{username}/{meetingToken}")
     @Operation(
             summary = "Add attendance record",
@@ -692,28 +579,11 @@ public class AdminController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "201",
-                    description = "Attendance created successfully",
-                    content = @Content(
-                            schema = @Schema(implementation = AttendanceDto.class),
-                            examples = @ExampleObject(
-                                    value = """
-                {
-                    "userId": 5,
-                    "username": "john_doe",
-                    "timestamp": "2023-07-30T14:30:00",
-                    "status": "PRESENT"
-                }"""
-                            )
-                    )
+                    description = "Attendance created successfully"
             ),
             @ApiResponse(
                     responseCode = "409",
-                    description = "Attendance already exists",
-                    content = @Content(
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Attendance record already exists\"}"
-                            )
-                    )
+                    description = "Attendance already exists"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
@@ -751,6 +621,9 @@ public class AdminController {
                     }
                 });
 
+        // Clear relevant caches - UPDATED
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new AttendanceDto(
                         savedAttendance.getUser().getId(),
@@ -759,6 +632,7 @@ public class AdminController {
                         savedAttendance.getStatus().toString()
                 ));
     }
+
     @GetMapping("/users/{identifier}")
     @Operation(
             summary = "Get user profile",
@@ -768,44 +642,57 @@ public class AdminController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "User profile retrieved",
-                    content = @Content(schema = @Schema(implementation = UserProfileDto.class))
+                    description = "User profile retrieved"
             ),
             @ApiResponse(
                     responseCode = "404",
-                    description = "User not found",
-                    content = @Content(
-                            examples = @ExampleObject(value = "{\"error\": \"User not found\"}")
-                    )
+                    description = "User not found"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @Cacheable(value = "userProfile", key = "#identifier")
-    public ResponseEntity<UserProfileDto> getUserProfile(
-            @PathVariable String identifier) {
+    public ResponseEntity<UserProfileDto> getUserProfile(@PathVariable String identifier) {
+        // First, determine if this is a username or ID
+        User user;
+        Long userId = null;
 
-        User user = userRepository.findByUsername(identifier)
-                .or(() -> {
-                    try {
-                        Long id = Long.parseLong(identifier);
-                        return userRepository.findById(id);
-                    } catch (NumberFormatException e) {
-                        return Optional.empty();
-                    }
-                })
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        try {
+            // Try to parse as Long (ID)
+            userId = Long.parseLong(identifier);
+            user = userRepository.findById(userId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        } catch (NumberFormatException e) {
+            // Not a number, treat as username
+            user = userRepository.findByUsername(identifier)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+            userId = user.getId();
+        }
 
-        List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
+        // Use the numeric ID as the canonical cache key
+        String cacheKey = userId.toString();
+
+        // Check cache using the canonical key
+        Object cachedProfile = cacheService.getFromCache("userProfile", cacheKey);
+        if (cachedProfile != null) {
+            return ResponseEntity.ok((UserProfileDto) cachedProfile);
+        }
+
+        // If not in cache, load the full profile
+        List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(userId);
         List<AbsenceRequest> absenceRequests = absenceRequestRepository.findByUser(user);
 
-        // New: Get subteam roles and assigned tasks
-        List<Subteam> leadSubteams = subteamRepository.findByLeadId(user.getId());
-        List<SubteamCoLead> coLeadSubteams = subteamCoLeadRepository.findByUserId(user.getId());
-        List<SubteamMember> memberSubteams = subteamMemberRepository.findByUserId(user.getId());
-        List<Subtask> assignedTasks = subtaskRepository.findAllByAssigneeId(user.getId());
+        // Get subteam roles and assigned tasks
+        List<Subteam> leadSubteams = subteamRepository.findByLeadId(userId);
+        List<SubteamCoLead> coLeadSubteams = subteamCoLeadRepository.findByUserId(userId);
+        List<SubteamMember> memberSubteams = subteamMemberRepository.findByUserId(userId);
+        List<Subtask> assignedTasks = subtaskRepository.findAllByAssigneeId(userId);
 
-        return ResponseEntity.ok(buildUserProfileDto(user, attendances, absenceRequests,
-                leadSubteams, coLeadSubteams, memberSubteams, assignedTasks));
+        UserProfileDto profileDto = buildUserProfileDto(user, attendances, absenceRequests,
+                leadSubteams, coLeadSubteams, memberSubteams, assignedTasks);
+
+        // Store only using the canonical key (user ID)
+        cacheService.putInCache("userProfile", cacheKey, profileDto);
+
+        return ResponseEntity.ok(profileDto);
     }
 
     private UserProfileDto buildUserProfileDto(User user,

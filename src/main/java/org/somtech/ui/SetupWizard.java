@@ -87,6 +87,12 @@ public class SetupWizard {
             management.endpoints.web.exposure.include=health,info,metrics,caches
             management.endpoint.health.show-details=when_authorized
             management.endpoint.metrics.enabled=true
+            
+            # Enable cache debugging logs
+            logging.level.org.springframework.cache=DEBUG
+            
+            # Enable Caffeine cache statistics
+            spring.cache.caffeine.spec=recordStats
             """;
 
     public static void runSetupIfNeeded() throws IOException {

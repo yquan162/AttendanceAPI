@@ -11,10 +11,9 @@ import org.somtech.model.entity.AccessLevel;
 import org.somtech.repository.AccessLevelRepository;
 import org.somtech.security.AccessLevelService;
 import org.somtech.security.RequiresAccessLevel;
+import org.somtech.security.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -31,13 +30,16 @@ public class AccessLevelAdminController {
 
     private final AccessLevelRepository accessLevelRepository;
     private final AccessLevelService accessLevelService;
+    private final CacheService cacheService;
 
     @Autowired
     public AccessLevelAdminController(
             AccessLevelRepository accessLevelRepository,
-            AccessLevelService accessLevelService) {
+            AccessLevelService accessLevelService,
+            CacheService cacheService) {
         this.accessLevelRepository = accessLevelRepository;
         this.accessLevelService = accessLevelService;
+        this.cacheService = cacheService;
     }
 
     @GetMapping
@@ -71,7 +73,6 @@ public class AccessLevelAdminController {
     @Operation(summary = "Create new access level", description = "Creates a new access level")
     @ApiResponse(responseCode = "201", description = "Access level created successfully")
     @SecurityRequirement(name = "Bearer Authentication")
-    @CacheEvict(value = "accessLevels", allEntries = true)
     @RequiresAccessLevel(0)
     public ResponseEntity<AccessLevelDto> createAccessLevel(@RequestBody AccessLevel accessLevel) {
         // Check if level already exists
@@ -80,6 +81,10 @@ public class AccessLevelAdminController {
         }
 
         AccessLevel savedLevel = accessLevelRepository.save(accessLevel);
+
+        // Clear all access level caches
+        cacheService.clearAllCaches();
+
         return ResponseEntity.status(HttpStatus.CREATED).body(new AccessLevelDto(savedLevel));
     }
 
@@ -88,10 +93,6 @@ public class AccessLevelAdminController {
     @ApiResponse(responseCode = "200", description = "Access level updated successfully")
     @ApiResponse(responseCode = "404", description = "Access level not found")
     @SecurityRequirement(name = "Bearer Authentication")
-    @Caching(evict = {
-            @CacheEvict(value = "accessLevels", key = "#level"),
-            @CacheEvict(value = "accessLevels", key = "'all'")
-    })
     @RequiresAccessLevel(0)
     public ResponseEntity<AccessLevelDto> updateAccessLevel(@PathVariable int level, @RequestBody AccessLevel accessLevel) {
         return accessLevelRepository.findByLevel(level)
@@ -99,7 +100,13 @@ public class AccessLevelAdminController {
                     // Don't allow changing the level number itself
                     existing.setName(accessLevel.getName());
                     existing.setDescription(accessLevel.getDescription());
-                    return ResponseEntity.ok(new AccessLevelDto(accessLevelRepository.save(existing)));
+                    AccessLevel updated = accessLevelRepository.save(existing);
+
+                    // Clear specific cache entries
+                    cacheService.evictCacheEntry("accessLevels", level);
+                    cacheService.evictCacheEntry("accessLevels", "all");
+
+                    return ResponseEntity.ok(new AccessLevelDto(updated));
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Access level not found"));
     }
@@ -109,12 +116,15 @@ public class AccessLevelAdminController {
     @ApiResponse(responseCode = "204", description = "Access level deleted successfully")
     @ApiResponse(responseCode = "404", description = "Access level not found")
     @SecurityRequirement(name = "Bearer Authentication")
-    @CacheEvict(value = "accessLevels", allEntries = true)
     @RequiresAccessLevel(0)
     public ResponseEntity<Void> deleteAccessLevel(@PathVariable int level) {
         return accessLevelRepository.findByLevel(level)
                 .map(existing -> {
                     accessLevelRepository.delete(existing);
+
+                    // Clear all access level caches
+                    cacheService.clearAllCaches();
+
                     return ResponseEntity.noContent().<Void>build();
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Access level not found"));
@@ -138,16 +148,17 @@ public class AccessLevelAdminController {
     @Operation(summary = "Assign access level to role", description = "Assigns an access level to a role")
     @ApiResponse(responseCode = "200", description = "Access level assigned successfully")
     @SecurityRequirement(name = "Bearer Authentication")
-    @Caching(evict = {
-            @CacheEvict(value = "accessLevelsByRole", key = "#role"),
-            @CacheEvict(value = "accessLevels", key = "'all'")
-    })
     @RequiresAccessLevel(0)
     public ResponseEntity<Map<String, String>> assignAccessLevelToRole(
             @PathVariable String role,
             @PathVariable int level) {
 
         accessLevelService.assignAccessLevelToRole(role, level);
+
+        // Clear all relevant caches
+        cacheService.evictCacheEntry("accessLevelsByRole", role);
+        cacheService.evictCacheEntry("accessLevels", "all");
+
         return ResponseEntity.ok(Map.of("message", "Access level " + level + " assigned to role " + role));
     }
 
@@ -155,16 +166,17 @@ public class AccessLevelAdminController {
     @Operation(summary = "Remove access level from role", description = "Removes an access level from a role")
     @ApiResponse(responseCode = "200", description = "Access level removed successfully")
     @SecurityRequirement(name = "Bearer Authentication")
-    @Caching(evict = {
-            @CacheEvict(value = "accessLevelsByRole", key = "#role"),
-            @CacheEvict(value = "accessLevels", key = "'all'")
-    })
     @RequiresAccessLevel(0)
     public ResponseEntity<Map<String, String>> removeAccessLevelFromRole(
             @PathVariable String role,
             @PathVariable int level) {
 
         accessLevelService.removeAccessLevelFromRole(role, level);
+
+        // Clear all relevant caches
+        cacheService.evictCacheEntry("accessLevelsByRole", role);
+        cacheService.evictCacheEntry("accessLevels", "all");
+
         return ResponseEntity.ok(Map.of("message", "Access level " + level + " removed from role " + role));
     }
 }

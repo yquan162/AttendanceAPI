@@ -13,8 +13,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.somtech.repository.RegistrationConfigRepository;
 import org.somtech.security.RequiresAccessLevel;
+import org.somtech.security.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,12 +31,15 @@ import java.time.LocalDateTime;
 @RequiresAccessLevel({0, 1})
 public class AdminConfigController {
 
-    @Autowired
-    private RegistrationConfigRepository configRepository;
+    private final RegistrationConfigRepository configRepository;
+    private final CacheService cacheService;
 
     @Autowired
-    public AdminConfigController(RegistrationConfigRepository configRepository) {
+    public AdminConfigController(
+            RegistrationConfigRepository configRepository,
+            CacheService cacheService) {
         this.configRepository = configRepository;
+        this.cacheService = cacheService;
     }
 
     @PutMapping("/registration")
@@ -74,7 +77,6 @@ public class AdminConfigController {
                     )
             )
     })
-    @CacheEvict(value = "registrationConfig", key = "'status'")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<RegistrationConfigDto> updateRegistrationStatus(
             @RequestBody @Valid RegistrationConfigDto configDto,
@@ -94,6 +96,10 @@ public class AdminConfigController {
         config.setModifiedAt(LocalDateTime.now());
 
         RegistrationConfig updated = configRepository.save(config);
+
+        // Clear the registration config cache
+        cacheService.clearCache("registrationConfig");
+
         return ResponseEntity.ok(new RegistrationConfigDto(updated.isEnabled()));
     }
 

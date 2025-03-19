@@ -19,10 +19,8 @@ import org.somtech.model.response.SubteamResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.SubteamService;
+import org.somtech.security.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -31,7 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,9 +44,10 @@ public class SubteamController {
     private final SubteamRepository subteamRepository;
     private final UserRepository userRepository;
     private final SubteamService subteamService;
-    private SubtaskRepository subtaskRepository;
+    private final SubtaskRepository subtaskRepository;
     private final SubteamMemberRepository subteamMemberRepository;
     private final SubteamCoLeadRepository subteamCoLeadRepository;
+    private final CacheService cacheService;
 
     @Autowired
     public SubteamController(SubteamRepository subteamRepository,
@@ -56,23 +55,27 @@ public class SubteamController {
                              SubteamService subteamService,
                              SubteamMemberRepository subteamMemberRepository,
                              SubteamCoLeadRepository subteamCoLeadRepository,
-                             SubtaskRepository subtaskRepository) {
+                             SubtaskRepository subtaskRepository,
+                             CacheService cacheService) {
         this.subteamRepository = subteamRepository;
         this.userRepository = userRepository;
         this.subteamService = subteamService;
         this.subteamMemberRepository = subteamMemberRepository;
         this.subteamCoLeadRepository = subteamCoLeadRepository;
         this.subtaskRepository = subtaskRepository;
+        this.cacheService = cacheService;
     }
 
     @PostMapping
     @Operation(summary = "Create a new subteam")
     @SecurityRequirement(name = "Bearer Authentication")
-    @CacheEvict(value = "subteamList", allEntries = true)
     public ResponseEntity<SubteamResponse> createSubteam(@Valid @RequestBody CreateSubteamRequest request) {
         Subteam subteam = subteamService.createSubteam(request.name(), request.description());
-        List<SubteamResponse.UserInfo> emptyCoLeads = Collections.emptyList();
+        List<SubteamResponse.UserInfo> emptyCoLeads = new ArrayList<>();
         Page<SubteamResponse.UserInfo> emptyMembers = Page.empty();
+
+        // Clear subteam caches
+        cacheService.clearCache("subteamList");
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(new SubteamResponse(subteam, emptyCoLeads, emptyMembers));
@@ -81,7 +84,6 @@ public class SubteamController {
     @GetMapping
     @Operation(summary = "List all subteams (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
-    @Cacheable(value = "subteamList", key = "{#page, #size}")
     @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubteamResponse>> getAllSubteams(
             @RequestParam(defaultValue = "0") int page,
@@ -117,16 +119,23 @@ public class SubteamController {
                 })
                 .toList();
 
-        return ResponseEntity.ok(new PaginatedResponse<>(subteamsPage, content, null));
+        PaginatedResponse<SubteamResponse> response = new PaginatedResponse<>(subteamsPage, content, null);
+
+        return ResponseEntity.ok(response);
     }
 
 
     @GetMapping("/{id}")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Get subteam details")
-    @Cacheable(value = "subteamDetails", key = "#id")
     @RequiresAccessLevel(4)
     public ResponseEntity<SubteamResponse> getSubteamById(@PathVariable Long id) {
+        // Check cache first
+        Object cachedResponse = cacheService.getFromCache("subteamDetails", id);
+        if (cachedResponse != null) {
+            return ResponseEntity.ok((SubteamResponse) cachedResponse);
+        }
+
         // Use a simple findById instead of findByIdWithCoLeads
         Subteam subteam = subteamRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -151,16 +160,17 @@ public class SubteamController {
                         m.getUser().getRealName(),
                         m.getUser().getEmail()));
 
-        return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
+        SubteamResponse response = new SubteamResponse(subteam, coLeads, members);
+
+        // Cache the result
+        cacheService.putInCache("subteamDetails", id, response);
+
+        return ResponseEntity.ok(response);
     }
 
     @PutMapping("/{subteamId}/lead/{userId}")
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Assign subteam lead")
-    @Caching(evict = {
-            @CacheEvict(value = "subteamDetails", key = "#subteamId"),
-            @CacheEvict(value = "subteamList", allEntries = true)
-    })
     public ResponseEntity<SubteamResponse> assignLead(
             @PathVariable Long subteamId,
             @PathVariable Long userId) {
@@ -169,7 +179,7 @@ public class SubteamController {
         Subteam subteam = subteamRepository.findById(subteamId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        // Get co-leads
+        // Get updated co-leads
         List<SubteamResponse.UserInfo> coLeads = subteamCoLeadRepository
                 .findCoLeadsBySubteamId(subteamId)
                 .stream()
@@ -189,9 +199,15 @@ public class SubteamController {
                         m.getUser().getRealName(),
                         m.getUser().getEmail()));
 
+        // Clear caches - UPDATED
+        cacheService.evictCacheEntry("subteamDetails", subteamId);
+        cacheService.clearCache("subteamList");
+        cacheService.evictCacheEntry("userProfile", userId.toString());
+
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
-    @GetMapping("/{subteamId}/tasks/filtered")  // Changed from /tasks to /tasks/filtered
+
+    @GetMapping("/{subteamId}/tasks/filtered")
     @Operation(
             summary = "List subteam tasks with filtering (paginated)",
             description = "Retrieve filtered and paginated list of tasks for a specific subteam",
@@ -244,7 +260,6 @@ public class SubteamController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @Cacheable(value = "subteamTasks", key = "{#subteamId, #status, #priority, #page, #size}")
     @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getSubteamTasks(
             @Parameter(description = "Subteam ID", example = "1")
@@ -271,6 +286,7 @@ public class SubteamController {
         if(!subteamRepository.existsById(subteamId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Cannot filter by nonexistent subteam");
         }
+
         String[] sortParams = sort.split(",");
         Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
@@ -288,8 +304,11 @@ public class SubteamController {
         if (status != null) metadata.put("statusFilter", status);
         if (assigneeId != null) metadata.put("assigneeFilter", assigneeId);
 
-        return ResponseEntity.ok(new PaginatedResponse<>(tasksPage, content, metadata));
+        PaginatedResponse<SubtaskResponse> response = new PaginatedResponse<>(tasksPage, content, metadata);
+
+        return ResponseEntity.ok(response);
     }
+
     @PutMapping("/{subteamId}/co-lead/{userId}")
     @Operation(summary = "Assign subteam co-lead")
     @SecurityRequirement(name = "Bearer Authentication")
@@ -320,6 +339,11 @@ public class SubteamController {
                         m.getUser().getUsername(),
                         m.getUser().getRealName(),
                         m.getUser().getEmail()));
+
+        // Clear relevant caches - UPDATED
+        cacheService.evictCacheEntry("subteamDetails", subteamId);
+        cacheService.clearCache("subteamList");
+        cacheService.evictCacheEntry("userProfile", userId.toString());
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -355,6 +379,11 @@ public class SubteamController {
                         m.getUser().getRealName(),
                         m.getUser().getEmail()));
 
+        // Clear relevant caches - UPDATED
+        cacheService.evictCacheEntry("subteamDetails", subteamId);
+        cacheService.clearCache("subteamList");
+        cacheService.evictCacheEntry("userProfile", userId.toString());
+
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
 
@@ -362,15 +391,18 @@ public class SubteamController {
     @Operation(summary = "Remove subteam lead")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1})
-    @Caching(evict = {
-            @CacheEvict(value = "subteamDetails", key = "#subteamId"),
-            @CacheEvict(value = "subteamList", allEntries = true)
-    })
     public ResponseEntity<SubteamResponse> removeLead(@PathVariable Long subteamId) {
-        subteamService.removeLead(subteamId);
-
         Subteam subteam = subteamRepository.findById(subteamId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        Long oldLeadId = null;
+
+        // Store old lead ID for cache invalidation
+        if (subteam.getLead() != null) {
+            oldLeadId = subteam.getLead().getId();
+        }
+
+        subteamService.removeLead(subteamId);
 
         // Get co-leads
         List<SubteamResponse.UserInfo> coLeads = subteamCoLeadRepository
@@ -391,6 +423,15 @@ public class SubteamController {
                         m.getUser().getUsername(),
                         m.getUser().getRealName(),
                         m.getUser().getEmail()));
+
+        // Clear relevant caches - UPDATED
+        cacheService.evictCacheEntry("subteamDetails", subteamId);
+        cacheService.clearCache("subteamList");
+
+        // Clear old lead's profile cache if existed
+        if (oldLeadId != null) {
+            cacheService.evictCacheEntry("userProfile", oldLeadId.toString());
+        }
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
@@ -427,6 +468,11 @@ public class SubteamController {
                         m.getUser().getRealName(),
                         m.getUser().getEmail()));
 
+        // Clear relevant caches - UPDATED
+        cacheService.evictCacheEntry("subteamDetails", subteamId);
+        cacheService.clearCache("subteamList");
+        cacheService.evictCacheEntry("userProfile", userId.toString());
+
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
 
@@ -462,7 +508,11 @@ public class SubteamController {
                         m.getUser().getRealName(),
                         m.getUser().getEmail()));
 
+        // Clear relevant caches - UPDATED
+        cacheService.evictCacheEntry("subteamDetails", subteamId);
+        cacheService.clearCache("subteamList");
+        cacheService.evictCacheEntry("userProfile", userId.toString());
+
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
     }
-
 }

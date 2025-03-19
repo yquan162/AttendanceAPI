@@ -68,4 +68,8 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
             "WHERE a.assignee.id = :userId")
     @EntityGraph(value = "Subtask.assignees", type = EntityGraph.EntityGraphType.FETCH)
     List<Subtask> findAllByAssigneeId(@Param("userId") Long userId);
+
+    @Query("SELECT sa.assignee.id FROM SubtaskAssignee sa WHERE sa.subtask.id = :subtaskId")
+    @EntityGraph(value = "Subtask.assignees", type = EntityGraph.EntityGraphType.FETCH)
+    List<Long> findAssigneeIdsBySubtaskId(@Param("subtaskId") Long subtaskId);
 }

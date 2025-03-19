@@ -2,9 +2,6 @@ package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -25,10 +22,9 @@ import org.somtech.repository.SubteamRepository;
 import org.somtech.repository.UserRepository;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.SubtaskService;
+import org.somtech.security.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -52,56 +48,31 @@ public class SubtaskController {
     private final UserRepository userRepository;
     private final SubtaskAssigneeRepository subtaskAssigneeRepository;
     private final SubtaskService subtaskService;
+    private final CacheService cacheService;
 
     @Autowired
-    public SubtaskController(SubtaskRepository subtaskRepository,
-                             SubteamRepository subteamRepository,
-                             UserRepository userRepository,
-                             SubtaskAssigneeRepository subtaskAssigneeRepository,
-                             SubtaskService subtaskService) {
+    public SubtaskController(
+            SubtaskRepository subtaskRepository,
+            SubteamRepository subteamRepository,
+            UserRepository userRepository,
+            SubtaskAssigneeRepository subtaskAssigneeRepository,
+            SubtaskService subtaskService,
+            CacheService cacheService) {
         this.subtaskRepository = subtaskRepository;
         this.subteamRepository = subteamRepository;
         this.userRepository = userRepository;
         this.subtaskAssigneeRepository = subtaskAssigneeRepository;
         this.subtaskService = subtaskService;
+        this.cacheService = cacheService;
     }
 
     @PostMapping("/api/subteams/{subteamId}/tasks")
     @Operation(summary = "Create a new subtask")
     @ApiResponses({
-            @ApiResponse(
-                    responseCode = "201",
-                    description = "Subtask created successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "id": 1,
-                                        "status": "TODO",
-                                        "title": "Implement auth system",
-                                        "assignee": null
-                                    }"""
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Subteam not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Subteam not found\", \"message\": null}"
-                            )
-                    )
-            )
+            @ApiResponse(responseCode = "201", description = "Subtask created successfully"),
+            @ApiResponse(responseCode = "404", description = "Subteam not found")
     })
     @RequiresAccessLevel(3)
-    @Caching(evict = {
-            @CacheEvict(value = "subteamTasks", key = "{#subteamId, 'all'}"),
-            @CacheEvict(value = "subteamTasks", key = "{#subteamId, null, null, 0, 10}"),
-            @CacheEvict(value = "userTasks", allEntries = true)
-    })
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubtaskResponse> createSubtask(
             @PathVariable Long subteamId,
@@ -122,8 +93,17 @@ public class SubtaskController {
         subtask.setCreatedBy(creator);
         subtask.setCreatedAt(LocalDateTime.now());
 
+        Subtask savedSubtask = subtaskRepository.save(subtask);
+
+        // UPDATED: Clear all relevant caches instead of specific entries
+        cacheService.clearCache("subteamTasks");  // Clear all subteam tasks caches
+
+        // If the task is automatically assigned to the creator or others, also clear:
+        cacheService.clearCache("userTasks");
+        cacheService.evictCacheEntry("userProfile", creator.getId().toString());
+
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new SubtaskResponse(subtaskRepository.save(subtask)));
+                .body(new SubtaskResponse(savedSubtask));
     }
 
     @GetMapping("/api/subteams/{subteamId}/tasks")
@@ -133,50 +113,11 @@ public class SubtaskController {
             tags = {"Subtask"}
     )
     @ApiResponses({
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Tasks retrieved successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = PaginatedResponse.class),
-                            examples = @ExampleObject(
-                                    value = """
-                {
-                    "content": [
-                        {
-                            "taskId": 55,
-                            "title": "Implement Auth System",
-                            "status": "IN_PROGRESS",
-                            "dueDate": "2024-03-15T00:00:00",
-                            "subteamName": "Software Team",
-                            "assignedBy": "jane.smith"
-                        }
-                    ],
-                    "currentPage": 0,
-                    "pageSize": 10,
-                    "totalItems": 35,
-                    "totalPages": 4,
-                    "sort": {
-                        "orders": ["createdAt,desc"]
-                    }
-                }"""
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Subteam not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Not Found\", \"message\": \"Subteam not found\"}"
-                            )
-                    )
-            )
+            @ApiResponse(responseCode = "200", description = "Tasks retrieved successfully"),
+            @ApiResponse(responseCode = "404", description = "Subteam not found")
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(4)
-    @Cacheable(value = "subteamTasks", key = "{#subteamId, 'all'}")
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getSubtasksBySubteam(
             @Parameter(description = "Subteam ID", example = "1")
             @PathVariable Long subteamId,
@@ -203,34 +144,8 @@ public class SubtaskController {
         return ResponseEntity.ok(new PaginatedResponse<>(tasksPage, content, null));
     }
 
-    @Operation(
-            summary = "Assign subtask to user",
-            description = "Assign a user as the head/assignee of a subtask"
-    )
-    @ApiResponses({
-            @ApiResponse(
-                    responseCode = "200",
-                    description = "Subtask assigned successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                                    {
-                                        "id": 1,
-                                        "status": "TODO",
-                                        "title": "Implement auth system",
-                                        "assignee": "john.doe"
-                                    }"""
-                            )
-                    )
-            ),
-            @ApiResponse(
-                    responseCode = "404",
-                    description = "Subtask or user not found"
-            )
-    })
-
     @PutMapping("/api/tasks/{taskId}/assign")
+    @Operation(summary = "Assign subtask to user")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(3)
     public ResponseEntity<SubtaskResponse> assignUsers(
@@ -239,6 +154,16 @@ public class SubtaskController {
             @AuthenticationPrincipal UserDetails userDetails) {
 
         Subtask subtask = subtaskService.assignUsers(taskId, userIds, userDetails.getUsername());
+
+        // Clear caches
+        cacheService.clearCache("subteamTasks");
+        cacheService.clearCache("userTasks");
+
+        // ADDED: Clear user profile caches for all assigned users
+        for (Long userId : userIds) {
+            cacheService.evictCacheEntry("userProfile", userId.toString());
+        }
+
         return ResponseEntity.ok(new SubtaskResponse(subtask));
     }
 
@@ -249,7 +174,6 @@ public class SubtaskController {
             @ApiResponse(responseCode = "200", description = "Status updated successfully"),
             @ApiResponse(responseCode = "404", description = "Subtask not found")
     })
-    @CacheEvict(value = {"subteamTasks", "userTasks"}, allEntries = true)
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubtaskResponse> updateStatus(
             @PathVariable Long taskId,
@@ -259,19 +183,48 @@ public class SubtaskController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found"));
 
         subtask.setStatus(request.status());
-        return ResponseEntity.ok(new SubtaskResponse(subtaskRepository.save(subtask)));
+        Subtask updated = subtaskRepository.save(subtask);
+
+        // Clear caches
+        cacheService.clearCache("subteamTasks");
+        cacheService.clearCache("userTasks");
+
+        // ADDED: Clear user profile caches for all assignees
+        List<Long> assigneeIds = subtaskRepository.findAssigneeIdsBySubtaskId(taskId);
+        for (Long assigneeId : assigneeIds) {
+            cacheService.evictCacheEntry("userProfile", assigneeId.toString());
+        }
+
+        return ResponseEntity.ok(new SubtaskResponse(updated));
     }
 
     @DeleteMapping("/api/tasks/{taskId}")
     @Operation(summary = "Delete subtask")
     @RequiresAccessLevel(3)
-    @CacheEvict(value = {"subteamTasks", "userTasks"}, allEntries = true)
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<Void> deleteSubtask(@PathVariable Long taskId) {
         if (!subtaskRepository.existsById(taskId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found");
         }
+
+        // ADDED: Find the subtask to get assignees before deleting
+        Subtask subtask = subtaskRepository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found"));
+
+        // ADDED: Get assignee IDs before deleting
+        List<Long> assigneeIds = subtaskRepository.findAssigneeIdsBySubtaskId(taskId);
+
         subtaskRepository.deleteById(taskId);
+
+        // Clear caches
+        cacheService.clearCache("subteamTasks");
+        cacheService.clearCache("userTasks");
+
+        // ADDED: Clear user profile caches for all assignees
+        for (Long assigneeId : assigneeIds) {
+            cacheService.evictCacheEntry("userProfile", assigneeId.toString());
+        }
+
         return ResponseEntity.noContent().build();
     }
 
@@ -284,10 +237,10 @@ public class SubtaskController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found"));
         return ResponseEntity.ok(new SubtaskResponse(subtask));
     }
+
     @GetMapping("/api/tasks/assigned-to-me")
     @Operation(summary = "Get tasks assigned to current user (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
-    @Cacheable(value = "userTasks", key = "{#userDetails.username, 'assigned'}")
     @RequiresAccessLevel(4)
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getMyTasks(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -303,7 +256,6 @@ public class SubtaskController {
         Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
 
-        // Changed from findByAssignedToId to findByAssigneeId
         Page<Subtask> tasksPage = subtaskRepository.findByAssigneeId(user.getId(), pageable);
 
         List<SubtaskResponse> content = tasksPage.getContent()
@@ -313,9 +265,9 @@ public class SubtaskController {
 
         return ResponseEntity.ok(new PaginatedResponse<>(tasksPage, content, null));
     }
+
     @GetMapping("/api/tasks/created-by-me")
     @Operation(summary = "Get tasks created by current user (paginated)")
-    @Cacheable(value = "userTasks", key = "{#userDetails.username, 'created'}")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getTasksICreated(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -338,8 +290,11 @@ public class SubtaskController {
                 .map(SubtaskResponse::new)
                 .toList();
 
-        return ResponseEntity.ok(new PaginatedResponse<>(tasksPage, content, null));
+        PaginatedResponse<SubtaskResponse> response = new PaginatedResponse<>(tasksPage, content, null);
+
+        return ResponseEntity.ok(response);
     }
+
 
     @DeleteMapping("/api/tasks/{taskId}/assignees/{userId}")
     @Operation(summary = "Remove assignee from subtask")
@@ -355,6 +310,12 @@ public class SubtaskController {
 
         if (subtaskAssigneeRepository.existsById(id)) {
             subtaskAssigneeRepository.deleteById(id);
+
+            // Clear caches - UPDATED
+            cacheService.clearCache("subteamTasks");
+            cacheService.clearCache("userTasks");
+            cacheService.evictCacheEntry("userProfile", userId.toString());
+
             return ResponseEntity.ok().build();
         }
 

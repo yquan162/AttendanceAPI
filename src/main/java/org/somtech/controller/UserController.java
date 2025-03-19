@@ -3,19 +3,12 @@ package org.somtech.controller;
 import com.google.common.util.concurrent.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
-import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.somtech.dto.AbsenceRequestDto;
-import org.somtech.dto.AbsenceRequestSubmissionDto;
-import org.somtech.dto.UserProfileDto;
-import org.somtech.dto.AttendanceHistoryDto;
+import org.somtech.dto.*;
 import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.AbsenceStatus;
 import org.somtech.model.enumerated.AttendanceStatus;
@@ -25,23 +18,21 @@ import org.somtech.repository.*;
 import org.somtech.security.AccessLevelService;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.TotpService;
-import org.springframework.cache.annotation.CacheEvict;
-import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
+import org.somtech.security.CacheService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.ResponseEntity;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.somtech.dto.UnattendedMeetingDto;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -55,45 +46,52 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/users")
 public class UserController {
 
-    @Autowired
-    private UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final AbsenceRequestRepository absenceRequestRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final MeetingRepository meetingRepository;
+    private final SubteamRepository subteamRepository;
+    private final SubtaskRepository subtaskRepository;
+    private final SubteamCoLeadRepository subteamCoLeadRepository;
+    private final SubteamMemberRepository subteamMemberRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final TotpService totpService;
+    private final AccessLevelRepository accessLevelRepository;
+    private final AccessLevelService accessLevelService;
+    private final RateLimiter absenceRequestRateLimiter;
+    private final CacheService cacheService;
 
     @Autowired
-    private AbsenceRequestRepository absenceRequestRepository;
-
-    @Autowired
-    private AttendanceRepository attendanceRepository;
-
-    @Autowired
-    private MeetingRepository meetingRepository;
-
-    @Autowired
-    private SubteamRepository subteamRepository;
-
-    @Autowired
-    private SubtaskRepository subtaskRepository;
-
-    @Autowired
-    private SubteamCoLeadRepository subteamCoLeadRepository;
-
-    @Autowired
-    private SubteamMemberRepository subteamMemberRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    private TotpService totpService;
-
-    @Autowired
-    private AccessLevelRepository accessLevelRepository;
-
-    @Autowired
-    private AccessLevelService accessLevelService;
-
-    @Autowired
-    @Qualifier("absenceRequestRateLimiter")
-    private RateLimiter absenceRequestRateLimiter;
+    public UserController(
+            UserRepository userRepository,
+            AbsenceRequestRepository absenceRequestRepository,
+            AttendanceRepository attendanceRepository,
+            MeetingRepository meetingRepository,
+            SubteamRepository subteamRepository,
+            SubtaskRepository subtaskRepository,
+            SubteamCoLeadRepository subteamCoLeadRepository,
+            SubteamMemberRepository subteamMemberRepository,
+            PasswordEncoder passwordEncoder,
+            TotpService totpService,
+            AccessLevelRepository accessLevelRepository,
+            AccessLevelService accessLevelService,
+            @Qualifier("absenceRequestRateLimiter") RateLimiter absenceRequestRateLimiter,
+            CacheService cacheService) {
+        this.userRepository = userRepository;
+        this.absenceRequestRepository = absenceRequestRepository;
+        this.attendanceRepository = attendanceRepository;
+        this.meetingRepository = meetingRepository;
+        this.subteamRepository = subteamRepository;
+        this.subtaskRepository = subtaskRepository;
+        this.subteamCoLeadRepository = subteamCoLeadRepository;
+        this.subteamMemberRepository = subteamMemberRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.totpService = totpService;
+        this.accessLevelRepository = accessLevelRepository;
+        this.accessLevelService = accessLevelService;
+        this.absenceRequestRateLimiter = absenceRequestRateLimiter;
+        this.cacheService = cacheService;
+    }
 
     @PostMapping("/me/absences")
     @Operation(
@@ -104,62 +102,21 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Absence request submitted",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = AbsenceRequestDto.class),
-                            examples = @ExampleObject(
-                                    value = """
-                {
-                    "id": 1,
-                    "meetingToken": "550e8400-e29b",
-                    "reason": "Family emergency",
-                    "status": "PENDING"
-                }"""
-                            )
-                    )
+                    description = "Absence request submitted"
             ),
             @ApiResponse(responseCode = "400",
-                    description = "Invalid meeting token",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Invalid meeting token\", \"message\": null}"
-                            )
-                    )
+                    description = "Invalid meeting token"
             ),
             @ApiResponse(responseCode = "401",
-                    description = "Unauthorized",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": null}"
-                            )
-                    )
+                    description = "Unauthorized"
             ),
             @ApiResponse(responseCode = "409",
-                    description = "Duplicate request",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Duplicate request\", \"message\": null}"
-                            )
-                    )
+                    description = "Duplicate request"
             ),
             @ApiResponse(
                     responseCode = "404",
-                    description = "Meeting not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Not Found\", \"message\": \"Meeting not found\"}"
-                            )
-                    )
+                    description = "Meeting not found"
             )
-    })
-    @Caching(evict = {
-            @CacheEvict(value = "userAbsences", key = "#userDetails.username"),
-            @CacheEvict(value = "pendingAbsences", allEntries = true)
     })
     @SecurityRequirement(name = "Bearer Authentication")
     public AbsenceRequestDto submitAbsenceRequest(
@@ -190,7 +147,12 @@ public class UserController {
         absenceRequest.setMeeting(meeting);
         absenceRequest.setReason(submission.getReason());
 
-        return new AbsenceRequestDto(absenceRequestRepository.save(absenceRequest));
+        AbsenceRequest savedRequest = absenceRequestRepository.save(absenceRequest);
+
+        // Clear relevant caches
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
+        return new AbsenceRequestDto(savedRequest);
     }
     @GetMapping("/me")
     @Operation(
@@ -201,59 +163,47 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Profile retrieved successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            schema = @Schema(implementation = UserProfileDto.class),
-                            examples = @ExampleObject(
-                                    value = """
-                {
-                    "id": 1,
-                    "username": "johndoe",
-                    "role": "ROLE_USER",
-                    "attendanceHistory": [
-                        {
-                            "timestamp": "2023-07-20T14:30:00",
-                            "meetingType": "GENERAL",
-                            "points": 2,
-                            "status": "PRESENT"
-                        }
-                    ],
-                    "totalPoints": 15
-                }"""
-                            )
-                    )
+                    description = "Profile retrieved successfully"
             ),
             @ApiResponse(
                     responseCode = "401",
-                    description = "Unauthenticated access",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Full authentication required\"}"
-                            )
-                    )
+                    description = "Unauthenticated access"
             )
     })
-    @Cacheable(value = "userProfile", key = "#userDetails.username")
     @SecurityRequirement(name = "Bearer Authentication")
-    public UserProfileDto getCurrentUser(
-            @AuthenticationPrincipal UserDetails userDetails) {
+    public UserProfileDto getCurrentUser(@AuthenticationPrincipal UserDetails userDetails) {
+        String username = userDetails.getUsername();
 
-        User user = userRepository.findByUsername(userDetails.getUsername())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        // Find user first to get the ID
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
+        // Use user ID as the canonical cache key
+        String cacheKey = user.getId().toString();
+
+        // Check if profile is in cache using the ID key
+        Object cachedProfile = cacheService.getFromCache("userProfile", cacheKey);
+        if (cachedProfile != null) {
+            return (UserProfileDto) cachedProfile;
+        }
+
+        // If not in cache, load the full profile
         List<Attendance> attendances = attendanceRepository.findByUserIdWithMeeting(user.getId());
         List<AbsenceRequest> absenceRequests = absenceRequestRepository.findByUser(user);
 
-        // New: Get subteam roles and assigned tasks
+        // Get subteam roles and assigned tasks
         List<Subteam> leadSubteams = subteamRepository.findByLeadId(user.getId());
         List<SubteamCoLead> coLeadSubteams = subteamCoLeadRepository.findByUserId(user.getId());
         List<SubteamMember> memberSubteams = subteamMemberRepository.findByUserId(user.getId());
         List<Subtask> assignedTasks = subtaskRepository.findAllByAssigneeId(user.getId());
 
-        return buildUserProfileDto(user, attendances, absenceRequests,
+        UserProfileDto profileDto = buildUserProfileDto(user, attendances, absenceRequests,
                 leadSubteams, coLeadSubteams, memberSubteams, assignedTasks);
+
+        // Store only using the canonical key (user ID)
+        cacheService.putInCache("userProfile", cacheKey, profileDto);
+
+        return profileDto;
     }
 
     @GetMapping("/me/unattended-meetings")
@@ -269,26 +219,21 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "List retrieved",
-                    content = @Content(
-                            mediaType = "application/json",
-                            array = @ArraySchema(schema = @Schema(implementation = UnattendedMeetingDto.class)),
-                            examples = @ExampleObject(
-                                    value = "[{\"id\":5,\"name\":\"Safety Training\",\"meetingType\":\"GENERAL\",\"createdAt\":\"2023-07-25T09:00:00\"}]"
-                            )
-                    )
+                    description = "List retrieved"
             ),
             @ApiResponse(responseCode = "401", description = "Unauthorized")
     })
-    @Cacheable(value = "unattendedMeetings", key = "#userDetails.username")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<UnattendedMeetingDto>> getUnattendedMeetings(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
 
-        User user = userRepository.findByUsername(userDetails.getUsername())
+        String username = userDetails.getUsername();
+
+        User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
 
         Pageable pageable = PageRequest.of(page, size);
         Page<Meeting> meetingsPage = meetingRepository.findMeetingsNotAttendedByUser(user, pageable);
@@ -298,7 +243,9 @@ public class UserController {
                 .map(UnattendedMeetingDto::new)
                 .toList();
 
-        return ResponseEntity.ok(new PaginatedResponse<>(meetingsPage, content, null));
+        PaginatedResponse<UnattendedMeetingDto> response = new PaginatedResponse<>(meetingsPage, content, null);
+
+        return ResponseEntity.ok(response);
     }
 
     private UserProfileDto buildUserProfileDto(User user,
@@ -370,6 +317,7 @@ public class UserController {
                 taskInfo
         );
     }
+
     @PutMapping("/me/username")
     @Operation(
             summary = "Change username",
@@ -379,41 +327,19 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Username updated successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = "{}")
-                    )
+                    description = "Username updated successfully"
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid TOTP code or TOTP not enabled",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"TOTP is not enabled\"}"
-                            )
-                    )
+                    description = "Invalid TOTP code or TOTP not enabled"
             ),
             @ApiResponse(
                     responseCode = "401",
-                    description = "Invalid current password",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Current password is incorrect\"}"
-                            )
-                    )
+                    description = "Invalid current password"
             ),
             @ApiResponse(
                     responseCode = "409",
-                    description = "Username already exists",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Conflict\", \"message\": \"Username already exists\"}"
-                            )
-                    )
+                    description = "Username already exists"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
@@ -444,12 +370,20 @@ public class UserController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Username already exists");
         }
 
+        String oldUsername = user.getUsername();
+        Long userId = user.getId();
+
         // Update username
         user.setUsername(request.getNewUsername());
         userRepository.save(user);
 
+        // Clear all caches related to this user - UPDATED
+        cacheService.evictCacheEntry("userProfile", userId.toString());
+        cacheService.evictCacheEntry("userAccessLevels", oldUsername);
+
         return ResponseEntity.ok().build();
     }
+
     @PutMapping("/me/password")
     @Operation(
             summary = "Change password",
@@ -459,31 +393,15 @@ public class UserController {
     @ApiResponses({
             @ApiResponse(
                     responseCode = "200",
-                    description = "Password updated successfully",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(value = "{}")
-                    )
+                    description = "Password updated successfully"
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid TOTP code or TOTP not enabled",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"TOTP is not enabled\"}"
-                            )
-                    )
+                    description = "Invalid TOTP code or TOTP not enabled"
             ),
             @ApiResponse(
                     responseCode = "401",
-                    description = "Invalid current password",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Current password is incorrect\"}"
-                            )
-                    )
+                    description = "Invalid current password"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
@@ -517,7 +435,6 @@ public class UserController {
     }
 
     @GetMapping("/me/attendance-history")
-    @Cacheable(value = "userAttendance", key = "{#userDetails.username, #page, #size}")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AttendanceHistoryDto>> getAttendanceHistory(
             @AuthenticationPrincipal UserDetails userDetails,
@@ -525,7 +442,9 @@ public class UserController {
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "timestamp,desc") String sort) {
 
-        User user = userRepository.findByUsername(userDetails.getUsername())
+        String username = userDetails.getUsername();
+
+        User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         // Parse sorting
@@ -545,22 +464,26 @@ public class UserController {
                         att.getMeeting().getSubteam(),
                         att.getMeeting().getId(),
                         att.getMeeting().getToken(),
-                        att.getMeeting().getPoints(),  // Changed from calculatePoints() to direct field access
+                        att.getMeeting().getPoints(),
                         att.getStatus().name()
                 ))
                 .collect(Collectors.toList());
 
-        return ResponseEntity.ok(new PaginatedResponse<>(attendancesPage, content, null));
+        PaginatedResponse<AttendanceHistoryDto> response = new PaginatedResponse<>(attendancesPage, content, null);
+
+        return ResponseEntity.ok(response);
     }
+
     @GetMapping("/me/absence-requests")
-    @Cacheable(value = "userAbsences", key = "#userDetails.username")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getAbsenceRequests(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
 
-        User user = userRepository.findByUsername(userDetails.getUsername())
+        String username = userDetails.getUsername();
+
+        User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
@@ -570,8 +493,11 @@ public class UserController {
                 .map(AbsenceRequestDto::new)
                 .collect(Collectors.toList());
 
-        return ResponseEntity.ok(new PaginatedResponse<>(requestsPage, content, null));
+        PaginatedResponse<AbsenceRequestDto> response = new PaginatedResponse<>(requestsPage, content, null);
+
+        return ResponseEntity.ok(response);
     }
+
     @PutMapping("/me/real-name")
     @Operation(
             summary = "Update real name",
@@ -584,17 +510,10 @@ public class UserController {
             ),
             @ApiResponse(
                     responseCode = "401",
-                    description = "Not authenticated",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Full authentication is required\"}"
-                            )
-                    )
+                    description = "Not authenticated"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @CacheEvict(value = "userProfile", key = "#userDetails.username")
     public ResponseEntity<?> updateRealName(
             @Valid @RequestBody UpdateRealNameRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
@@ -605,8 +524,12 @@ public class UserController {
         user.setRealName(request.getRealName());
         userRepository.save(user);
 
+        // Clear cache entries - UPDATED
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
         return ResponseEntity.ok().build();
     }
+
     @PutMapping("/me/email")
     @Operation(
             summary = "Update email address",
@@ -619,33 +542,15 @@ public class UserController {
             ),
             @ApiResponse(
                     responseCode = "400",
-                    description = "Invalid request (TOTP verification failed)",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Bad Request\", \"message\": \"Invalid TOTP code\"}"
-                            )
-                    )
+                    description = "Invalid request (TOTP verification failed)"
             ),
             @ApiResponse(
                     responseCode = "401",
-                    description = "Invalid current password",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Unauthorized\", \"message\": \"Current password is incorrect\"}"
-                            )
-                    )
+                    description = "Invalid current password"
             ),
             @ApiResponse(
                     responseCode = "409",
-                    description = "Email already in use",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = "{\"error\": \"Conflict\", \"message\": \"Email already exists\"}"
-                            )
-                    )
+                    description = "Email already in use"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
@@ -692,6 +597,9 @@ public class UserController {
         user.setEmail(request.getEmail());
         userRepository.save(user);
 
+        // Clear cache entries - UPDATED
+        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+
         return ResponseEntity.ok().build();
     }
 
@@ -699,11 +607,21 @@ public class UserController {
     @RequiresAccessLevel(4)
     @Operation(summary = "Get current user access levels", description = "Retrieves access levels for the current user")
     @ApiResponse(responseCode = "200", description = "User access levels retrieved successfully")
-    @Cacheable(value = "userAccessLevels",
-            key = "#userDetails.username",
-            condition = "#userDetails != null")
     @SecurityRequirement(name = "Bearer Authentication")
-    public ResponseEntity<List<Integer>> getCurrentUserAccessLevels() {
-        return ResponseEntity.ok(accessLevelService.getUserAccessLevels());
+    public ResponseEntity<List<Integer>> getCurrentUserAccessLevels(@AuthenticationPrincipal UserDetails userDetails) {
+        String username = userDetails.getUsername();
+
+        // Check cache first
+        Object cachedLevels = cacheService.getFromCache("userAccessLevels", username);
+        if (cachedLevels != null) {
+            return ResponseEntity.ok((List<Integer>) cachedLevels);
+        }
+
+        List<Integer> accessLevels = accessLevelService.getUserAccessLevels();
+
+        // Store in cache
+        cacheService.putInCache("userAccessLevels", username, accessLevels);
+
+        return ResponseEntity.ok(accessLevels);
     }
 }

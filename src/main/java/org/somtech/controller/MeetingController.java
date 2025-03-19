@@ -2,7 +2,6 @@ package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -11,7 +10,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.somtech.dto.*;
+import org.somtech.dto.AttendanceDto;
+import org.somtech.dto.MeetingDto;
 import org.somtech.model.entity.Attendance;
 import org.somtech.model.entity.Meeting;
 import org.somtech.model.enumerated.MeetingType;
@@ -21,11 +21,10 @@ import org.somtech.model.response.MeetingResponse;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
+import org.somtech.security.CacheService;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -50,11 +49,19 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/admin")
 public class MeetingController {
 
-    @Autowired
-    private MeetingRepository meetingRepository;
+    private final MeetingRepository meetingRepository;
+    private final AttendanceRepository attendanceRepository;
+    private final CacheService cacheService;
 
     @Autowired
-    private AttendanceRepository attendanceRepository;
+    public MeetingController(
+            MeetingRepository meetingRepository,
+            AttendanceRepository attendanceRepository,
+            CacheService cacheService) {
+        this.meetingRepository = meetingRepository;
+        this.attendanceRepository = attendanceRepository;
+        this.cacheService = cacheService;
+    }
 
     @PostMapping("/meetings")
     @Operation(
@@ -102,7 +109,6 @@ public class MeetingController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @CacheEvict(value = {"meetingList", "meetingDetails"}, allEntries = true)
     public ResponseEntity<MeetingResponse> createMeeting(@Valid @RequestBody MeetingRequest request) {
         Meeting meeting = new Meeting();
         meeting.setName(request.getName());
@@ -143,7 +149,7 @@ public class MeetingController {
         // Set subteam (nullable for CUSTOM and TEAM_GENERAL)
         meeting.setSubteam(request.getSubteam());
 
-        // Generate token and QR code (existing code)
+        // Generate token and QR code
         String token = UUID.randomUUID().toString();
         meeting.setToken(token);
         meeting.setActive(true);
@@ -153,6 +159,13 @@ public class MeetingController {
         try {
             String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken();
             String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
+
+            // Generate QR code bytes for caching
+            byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(qrData, 250, 250);
+
+            // Store QR code in cache using token as key
+            cacheService.putInCache("meetingQrCode", token, qrCodeBytes);
+
             MeetingResponse response = new MeetingResponse(
                     meeting.getId(),
                     token,
@@ -161,15 +174,15 @@ public class MeetingController {
                     meetingType.toString(),
                     meeting.getCustomTypeName(),
                     meeting.getCustomCategory(),
-                    meeting.getPoints()  // Add points to response
+                    meeting.getPoints()
             );
+
             return ResponseEntity.ok(response);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Something went wrong while making the QR code");
         }
     }
-
-    // Existing getAllMeetings and getMeetingByToken methods...
 
     @GetMapping("/meetings")
     @Operation(
@@ -188,15 +201,11 @@ public class MeetingController {
                     description = "Meetings retrieved",
                     content = @Content(
                             mediaType = "application/json",
-                            array = @ArraySchema(schema = @Schema(implementation = MeetingDto.class)),
-                            examples = @ExampleObject(
-                                    value = "[{\"id\":1,\"name\":\"General Assembly\",\"active\":true}]"
-                            )
+                            schema = @Schema(implementation = PaginatedResponse.class)
                     )
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @Cacheable(value = "meetingList", key = "{#page, #size, #sort}")
     public ResponseEntity<PaginatedResponse<MeetingDto>> getAllMeetings(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -216,10 +225,10 @@ public class MeetingController {
         return ResponseEntity.ok(new PaginatedResponse<>(meetingsPage, content, null));
     }
 
+    @GetMapping("/meetings/{token}")
     @Operation(
             summary = "Get meeting details",
-            description = "Retrieve attendance records and metadata for a specific meeting",
-            tags = {"Meeting"}
+            description = "Retrieve attendance records and metadata for a specific meeting"
     )
     @ApiResponses({
             @ApiResponse(
@@ -227,55 +236,15 @@ public class MeetingController {
                     description = "Meeting details retrieved successfully",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = PaginatedResponse.class),
-                            examples = @ExampleObject(
-                                    value = """
-                {
-                    "content": [
-                        {
-                            "userId": 456,
-                            "username": "jane.smith",
-                            "timestamp": "2024-02-25T14:30:00",
-                            "status": "PRESENT"
-                        }
-                    ],
-                    "metadata": {
-                        "meetingId": 789,
-                        "meetingName": "Spring Security Workshop",
-                        "qrCodeImage": "iVBORw0KGgoAAAANSUhEUgAAA..."
-                    },
-                    "currentPage": 0,
-                    "pageSize": 10,
-                    "totalItems": 35,
-                    "totalPages": 4,
-                    "sort": {
-                        "orders": ["timestamp,desc"]
-                    }
-                }"""
-                            )
+                            schema = @Schema(implementation = PaginatedResponse.class)
                     )
             ),
             @ApiResponse(
                     responseCode = "404",
-                    description = "Meeting not found",
-                    content = @Content(
-                            mediaType = "application/json",
-                            examples = @ExampleObject(
-                                    value = """
-                {
-                    "timestamp": "2024-02-25T14:35:22Z",
-                    "status": 404,
-                    "error": "Not Found",
-                    "message": "Meeting not found",
-                    "path": "/api/admin/meetings/abc123"
-                }"""
-                            )
-                    )
+                    description = "Meeting not found"
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @GetMapping("/meetings/{token}")
-    @Cacheable(value = "meetingDetails", key = "{#token, #page, #size}")
     public ResponseEntity<PaginatedResponse<AttendanceDto>> getMeetingByToken(
             @Parameter(
                     description = "Unique meeting token from QR code",
@@ -305,9 +274,11 @@ public class MeetingController {
                                     a.getStatus().name()))
                             .collect(Collectors.toList());
 
-                    return ResponseEntity.ok(
-                            new PaginatedResponse<>(attendancesPage, content, metadata)
+                    PaginatedResponse<AttendanceDto> response = new PaginatedResponse<>(
+                            attendancesPage, content, metadata
                     );
+
+                    return ResponseEntity.ok(response);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -320,7 +291,7 @@ public class MeetingController {
                     256
             );
         } catch (Exception e) {
-            return ""; // Handle error appropriately
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to generate QR code");
         }
     }
 
@@ -345,19 +316,17 @@ public class MeetingController {
             @ApiResponse(responseCode = "404", description = "Meeting not found")
     })
     @SecurityRequirement(name = "Bearer Authentication")
-    @Caching(evict = {
-            @CacheEvict(value = "meetingList", allEntries = true),
-            @CacheEvict(value = "meetingDetails", key = "#token")
-    })
     public ResponseEntity<MeetingDto> updateMeetingStatus(
-            @Parameter(description = "Meeting token", example = "550e8400-e29b-41d4-a716-446655440000")
             @PathVariable String token,
-            @RequestBody MeetingStatusRequest statusRequest
-    ) {
+            @RequestBody MeetingStatusRequest statusRequest) {
         return meetingRepository.findByToken(token)
                 .map(meeting -> {
                     meeting.setActive(statusRequest.isActive());
                     Meeting updatedMeeting = meetingRepository.save(meeting);
+
+                    // Use token as the canonical key for meeting caches
+                    cacheService.clearCache("meetingList");
+
                     return ResponseEntity.ok(new MeetingDto(updatedMeeting));
                 })
                 .orElse(ResponseEntity.notFound().build());
@@ -378,14 +347,25 @@ public class MeetingController {
                     description = "Meeting not found"
             )
     })
-    @Cacheable(value = "meetingQrCode", key = "#token")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<byte[]> getMeetingQRCode(@PathVariable String token) {
+        // Check cache first
+        Object cachedQr = cacheService.getFromCache("meetingQrCode", token);
+        if (cachedQr != null) {
+            return ResponseEntity.ok()
+                    .contentType(MediaType.IMAGE_PNG)
+                    .body((byte[]) cachedQr);
+        }
+
+        // If not in cache, generate and store
         return meetingRepository.findByToken(token)
                 .map(meeting -> {
                     try {
                         String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken();
                         byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(qrData, 256, 256);
+
+                        // Store in cache with token as key
+                        cacheService.putInCache("meetingQrCode", token, qrCodeBytes);
 
                         return ResponseEntity.ok()
                                 .contentType(MediaType.IMAGE_PNG)
@@ -396,5 +376,20 @@ public class MeetingController {
                     }
                 })
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meeting not found"));
+    }
+    @DeleteMapping("/meetings/{token}")
+    @SecurityRequirement(name = "Bearer Authentication")
+    @Operation(summary = "Delete meeting")
+    public ResponseEntity<Void> deleteMeeting(@PathVariable String token) {
+        return meetingRepository.findByToken(token)
+                .map(meeting -> {
+                    meetingRepository.delete(meeting);
+
+                    // Clear meeting QR code cache
+                    cacheService.evictCacheEntry("meetingQrCode", token);
+
+                    return ResponseEntity.ok().<Void>build();
+                })
+                .orElse(ResponseEntity.notFound().build());
     }
 }

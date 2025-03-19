@@ -11,10 +11,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.somtech.dto.UserAccessLevelDto;
 import org.somtech.security.AccessLevelService;
 import org.somtech.security.RequiresAccessLevel;
+import org.somtech.security.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,10 +29,14 @@ import java.util.Map;
 public class UserAccessLevelController {
 
     private final AccessLevelService accessLevelService;
+    private final CacheService cacheService;
 
     @Autowired
-    public UserAccessLevelController(AccessLevelService accessLevelService) {
+    public UserAccessLevelController(
+            AccessLevelService accessLevelService,
+            CacheService cacheService) {
         this.accessLevelService = accessLevelService;
+        this.cacheService = cacheService;
     }
 
     @PostMapping("/{userId}/{level}")
@@ -50,10 +53,6 @@ public class UserAccessLevelController {
     @ApiResponse(responseCode = "409", description = "User already has this access level")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1})  // Only SYSADMIN and ADMIN can assign access levels
-    @Caching(evict = {
-            @CacheEvict(value = "userAccessLevels", key = "#userId"),
-            @CacheEvict(value = "usersWithAccessLevel", key = "#level")
-    })
     public ResponseEntity<UserAccessLevelDto> assignAccessLevelToUser(
             @Parameter(description = "User ID", example = "42")
             @PathVariable Long userId,
@@ -69,6 +68,10 @@ public class UserAccessLevelController {
                 userDetails.getUsername()
         );
 
+        // Clear relevant caches
+        cacheService.evictCacheEntry("userAccessLevels", userId.toString());
+        cacheService.evictCacheEntry("usersWithAccessLevel", String.valueOf(level));
+
         return ResponseEntity.status(HttpStatus.CREATED).body(result);
     }
 
@@ -81,10 +84,6 @@ public class UserAccessLevelController {
     @ApiResponse(responseCode = "404", description = "User or access level not found")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1})  // Only SYSADMIN and ADMIN can remove access levels
-    @Caching(evict = {
-            @CacheEvict(value = "userAccessLevels", key = "#userId"),
-            @CacheEvict(value = "usersWithAccessLevel", key = "#level")
-    })
     public ResponseEntity<Map<String, String>> removeAccessLevelFromUser(
             @Parameter(description = "User ID", example = "42")
             @PathVariable Long userId,
@@ -93,6 +92,10 @@ public class UserAccessLevelController {
             @PathVariable int level) {
 
         accessLevelService.removeAccessLevelFromUser(userId, level);
+
+        // Clear relevant caches
+        cacheService.evictCacheEntry("userAccessLevels", userId);
+        cacheService.evictCacheEntry("usersWithAccessLevel", level);
 
         return ResponseEntity.ok(Map.of(
                 "message", "Access level " + level + " removed from user ID " + userId
