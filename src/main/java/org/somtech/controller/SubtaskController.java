@@ -95,11 +95,6 @@ public class SubtaskController {
 
         Subtask savedSubtask = subtaskRepository.save(subtask);
 
-        // UPDATED: Clear all relevant caches instead of specific entries
-        cacheService.clearCache("subteamTasks");  // Clear all subteam tasks caches
-
-        // If the task is automatically assigned to the creator or others, also clear:
-        cacheService.clearCache("userTasks");
         cacheService.evictCacheEntry("userProfile", creator.getId().toString());
 
         return ResponseEntity.status(HttpStatus.CREATED)
