@@ -415,7 +415,7 @@ public class AuthController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
         String secret = totpService.generateNewSecret();
-        user.setTotpSecret(secret);
+        user.setTotpSecret(totpService.encryptSecret(secret));
         userRepository.save(user);
 
         String otpAuthUri = totpService.generateOtpAuthUri(secret, user.getUsername());
@@ -513,7 +513,7 @@ public class AuthController {
         }
 
         try {
-            String otpAuthUri = totpService.generateOtpAuthUri(user.getTotpSecret(), user.getUsername());
+            String otpAuthUri = totpService.generateOtpAuthUri(totpService.decryptSecret(user.getTotpSecret()), user.getUsername());
             byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(otpAuthUri, 256, 256);
 
             return ResponseEntity.ok()

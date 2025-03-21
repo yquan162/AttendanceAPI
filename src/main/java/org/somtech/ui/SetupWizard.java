@@ -38,6 +38,10 @@ public class SetupWizard {
             jwt.expiration=14400
             jwt.refresh.expiration=7
             
+            # TOTP Encryption Configuration
+            totp.encryption.key=%s
+            totp.encryption.salt=%s
+            
             # Rate limiting per endpoint (requests per second)
             app.rate-limiter.login=5
             app.rate-limiter.registration=2
@@ -191,8 +195,10 @@ public class SetupWizard {
 
         String properties = String.format(DEFAULT_PROPERTIES_TEMPLATE,
                 keyDirectory,
-                generatePassword(),
-                generatePassword(),
+                generateRandomHex(256),
+                generateRandomHex(256),
+                generateRandomHex(16),
+                generateRandomHex(16),
                 credentials.username,
                 credentials.password);
 
@@ -238,10 +244,10 @@ public class SetupWizard {
                 .showDialog(textGUI);
     }
 
-    private static String generatePassword() {
+    private static String generateRandomHex(int size) {
         SecureRandom secureRandom = new SecureRandom();
         StringBuilder hexString = new StringBuilder(16);
-        for (int i = 0; i < 16; i++) {
+        for (int i = 0; i < size; i++) {
             hexString.append(String.format("%x", secureRandom.nextInt(16)));
         }
         return hexString.toString();
