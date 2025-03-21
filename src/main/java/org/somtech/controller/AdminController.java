@@ -241,6 +241,7 @@ public class AdminController {
                     description = "Pending requests with user details"
             )
     })
+    @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getPendingAbsenceRequests(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -330,6 +331,7 @@ public class AdminController {
                     description = "All requests with user details"
             )
     })
+    @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<AbsenceRequestDto>> getAllAbsenceRequests(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
