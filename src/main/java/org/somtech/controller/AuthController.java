@@ -79,6 +79,8 @@ public class AuthController {
 
     private final PasswordResetService passwordResetService;
 
+    private final CacheService cacheService;
+
     @Autowired
     private final RegistrationConfigRepository registrationConfigRepository;
 
@@ -89,7 +91,8 @@ public class AuthController {
             @Qualifier("passwordResetRequestRateLimiter") RateLimiter passwordResetRateLimiter,
             @Qualifier("refreshTokenRateLimiter") RateLimiter refreshTokenRateLimiter,
             PasswordResetService passwordResetService,
-            RegistrationConfigRepository registrationConfigRepository
+            RegistrationConfigRepository registrationConfigRepository,
+            CacheService cacheService
     ){
         this.loginRateLimiter = loginRateLimiter;
         this.registrationRateLimiter = registrationRateLimiter;
@@ -97,6 +100,7 @@ public class AuthController {
         this.refreshTokenRateLimiter = refreshTokenRateLimiter;
         this.passwordResetService = passwordResetService;
         this.registrationConfigRepository = registrationConfigRepository;
+        this.cacheService = cacheService;
     }
 
     // Register Endpoint
@@ -454,6 +458,7 @@ public class AuthController {
         if (totpService.validateCode(user.getTotpSecret(), request.code())) {
             user.setTotpEnabled(true);
             userRepository.save(user);
+            cacheService.evictCacheEntry("userProfile", user.getId().toString());
             return ResponseEntity.ok().build();
         }
 
