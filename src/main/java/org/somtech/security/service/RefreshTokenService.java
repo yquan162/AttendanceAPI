@@ -152,20 +152,62 @@ public class RefreshTokenService {
      * Helper method to extract IP address from the request
      */
     public String getClientIp(HttpServletRequest request) {
-        String ipAddress = request.getHeader("X-Forwarded-For");
+        String ipAddress = null;
+        StringBuilder logMessage = new StringBuilder("Token IP resolution: ");
+
+        // Check X-Forwarded-For header
+        ipAddress = request.getHeader("X-Forwarded-For");
+        logMessage.append("X-Forwarded-For=").append(ipAddress != null ? ipAddress : "null").append(", ");
+
         if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
             ipAddress = request.getHeader("Proxy-Client-IP");
+            logMessage.append("Proxy-Client-IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
         }
+
         if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
             ipAddress = request.getHeader("WL-Proxy-Client-IP");
+            logMessage.append("WL-Proxy-Client-IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
         }
+
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getHeader("HTTP_X_FORWARDED_FOR");
+            logMessage.append("HTTP_X_FORWARDED_FOR=").append(ipAddress != null ? ipAddress : "null").append(", ");
+        }
+
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getHeader("HTTP_CLIENT_IP");
+            logMessage.append("HTTP_CLIENT_IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
+        }
+
+        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+            ipAddress = request.getHeader("X-Real-IP");
+            logMessage.append("X-Real-IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
+        }
+
         if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
             ipAddress = request.getRemoteAddr();
+            logMessage.append("RemoteAddr=").append(ipAddress != null ? ipAddress : "null");
         }
 
         // In case of multiple proxies, first address is the client
+        String originalIp = ipAddress;
         if (ipAddress != null && ipAddress.contains(",")) {
             ipAddress = ipAddress.split(",")[0].trim();
+            logMessage.append(", Multiple IPs found: ").append(originalIp).append(" → using first: ").append(ipAddress);
+        }
+
+        // Remove IPv6 scope id if present
+        if (ipAddress != null && ipAddress.contains("%")) {
+            String originalIpv6 = ipAddress;
+            ipAddress = ipAddress.split("%")[0];
+            logMessage.append(", IPv6 with scope: ").append(originalIpv6).append(" → stripped to: ").append(ipAddress);
+        }
+
+        if (ipAddress == null || ipAddress.isEmpty()) {
+            logger.warn("Could not determine client IP address for token operation");
+            ipAddress = "0.0.0.0"; // Use a placeholder
+        } else {
+            logger.info("{} → Final token IP: {}", logMessage, ipAddress);
         }
 
         return ipAddress;

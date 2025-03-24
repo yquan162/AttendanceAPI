@@ -5,6 +5,9 @@ import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
 import com.google.common.util.concurrent.RateLimiter;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.somtech.security.service.CacheService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 @Configuration
 public class RateLimiterConfig {
+    private static final Logger log = LoggerFactory.getLogger(RateLimiterConfig.class);
 
     @Value("${app.rate-limiter.login}")
     private double loginRateLimiterPermits;
@@ -162,23 +166,65 @@ public class RateLimiterConfig {
         }
 
         /**
-         * Extract client IP from request
+         * Extract client IP from request with comprehensive header checking
          */
         private String getClientIp(HttpServletRequest request) {
-            String ipAddress = request.getHeader("X-Forwarded-For");
+            String ipAddress = null;
+            StringBuilder logMessage = new StringBuilder("IP resolution: ");
+
+            // Check X-Forwarded-For header
+            ipAddress = request.getHeader("X-Forwarded-For");
+            logMessage.append("X-Forwarded-For=").append(ipAddress != null ? ipAddress : "null").append(", ");
+
             if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
                 ipAddress = request.getHeader("Proxy-Client-IP");
+                logMessage.append("Proxy-Client-IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
             }
+
             if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
                 ipAddress = request.getHeader("WL-Proxy-Client-IP");
+                logMessage.append("WL-Proxy-Client-IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
             }
+
+            if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+                ipAddress = request.getHeader("HTTP_X_FORWARDED_FOR");
+                logMessage.append("HTTP_X_FORWARDED_FOR=").append(ipAddress != null ? ipAddress : "null").append(", ");
+            }
+
+            if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+                ipAddress = request.getHeader("HTTP_CLIENT_IP");
+                logMessage.append("HTTP_CLIENT_IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
+            }
+
+            if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
+                ipAddress = request.getHeader("X-Real-IP");
+                logMessage.append("X-Real-IP=").append(ipAddress != null ? ipAddress : "null").append(", ");
+            }
+
             if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
                 ipAddress = request.getRemoteAddr();
+                logMessage.append("RemoteAddr=").append(ipAddress != null ? ipAddress : "null");
             }
 
             // In case of multiple proxies, first address is the client
+            String originalIp = ipAddress;
             if (ipAddress != null && ipAddress.contains(",")) {
                 ipAddress = ipAddress.split(",")[0].trim();
+                logMessage.append(", Multiple IPs found: ").append(originalIp).append(" → using first: ").append(ipAddress);
+            }
+
+            // Remove IPv6 scope id if present
+            if (ipAddress != null && ipAddress.contains("%")) {
+                String originalIpv6 = ipAddress;
+                ipAddress = ipAddress.split("%")[0];
+                logMessage.append(", IPv6 with scope: ").append(originalIpv6).append(" → stripped to: ").append(ipAddress);
+            }
+
+            if (ipAddress == null || ipAddress.isEmpty()) {
+                log.warn("Could not determine client IP address from request");
+                ipAddress = "0.0.0.0"; // Use a placeholder
+            } else {
+                log.info("{} → Final IP: {}", logMessage, ipAddress);
             }
 
             return ipAddress;
