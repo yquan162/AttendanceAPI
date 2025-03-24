@@ -324,9 +324,6 @@ public class MeetingController {
                     meeting.setActive(statusRequest.isActive());
                     Meeting updatedMeeting = meetingRepository.save(meeting);
 
-                    // Use token as the canonical key for meeting caches
-                    cacheService.clearCache("meetingList");
-
                     return ResponseEntity.ok(new MeetingDto(updatedMeeting));
                 })
                 .orElse(ResponseEntity.notFound().build());
