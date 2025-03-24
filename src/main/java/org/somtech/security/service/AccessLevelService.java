@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -262,7 +263,7 @@ public class AccessLevelService {
         userAccessLevel.setUser(user);
         userAccessLevel.setAccessLevel(accessLevel);
         userAccessLevel.setGrantedBy(admin);
-        userAccessLevel.setGrantedAt(LocalDateTime.now());
+        userAccessLevel.setGrantedAt(LocalDateTime.now(ZoneOffset.UTC));
 
         UserAccessLevel saved = userAccessLevelRepository.save(userAccessLevel);
 

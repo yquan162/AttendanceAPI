@@ -21,6 +21,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @RestController
 @Tag(
@@ -93,7 +94,7 @@ public class AdminConfigController {
         config.setEnabled(configDto.isEnabled());
         config.setLastModifiedBy(userDetails.getUsername());
         config.setLastModifiedTime(System.currentTimeMillis());
-        config.setModifiedAt(LocalDateTime.now());
+        config.setModifiedAt(LocalDateTime.now(ZoneOffset.UTC));
 
         RegistrationConfig updated = configRepository.save(config);
 

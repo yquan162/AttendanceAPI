@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -58,7 +59,7 @@ public class SubtaskService {
                     assigneeEntity.setSubtask(subtask);
                     assigneeEntity.setAssignee(assignee);
                     assigneeEntity.setAssignedBy(assignedBy);
-                    assigneeEntity.setAssignedAt(LocalDateTime.now());
+                    assigneeEntity.setAssignedAt(LocalDateTime.now(ZoneOffset.UTC));
 
                     return assigneeEntity;
                 })

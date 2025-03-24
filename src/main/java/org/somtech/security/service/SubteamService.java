@@ -9,6 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -43,7 +44,7 @@ public class SubteamService {
         Subteam subteam = new Subteam();
         subteam.setName(name);
         subteam.setDescription(description);
-        subteam.setCreatedAt(LocalDateTime.now());
+        subteam.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         return subteamRepository.save(subteam);
     }
 

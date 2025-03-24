@@ -34,6 +34,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -152,7 +153,7 @@ public class MeetingController {
         String token = UUID.randomUUID().toString();
         meeting.setToken(token);
         meeting.setActive(true);
-        meeting.setCreatedAt(LocalDateTime.now());
+        meeting.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         meetingRepository.save(meeting);
 
         try {

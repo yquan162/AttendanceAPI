@@ -6,6 +6,7 @@ import org.somtech.model.entity.User;
 import org.somtech.model.enumerated.AbsenceStatus;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "absence_request")
@@ -27,7 +28,7 @@ public class AbsenceRequest {
     @Enumerated(EnumType.STRING)
     private AbsenceStatus status = AbsenceStatus.PENDING;
 
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
 
     private String adminComment;
 

@@ -35,6 +35,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @RestController
@@ -90,7 +91,7 @@ public class SubtaskController {
         subtask.setStatus(SubtaskStatus.TODO);
         subtask.setSubteam(subteam);
         subtask.setCreatedBy(creator);
-        subtask.setCreatedAt(LocalDateTime.now());
+        subtask.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
 
         Subtask savedSubtask = subtaskRepository.save(subtask);
 
