@@ -14,7 +14,7 @@ import com.google.common.util.concurrent.RateLimiter;
 import org.apache.commons.logging.LogFactory;
 import org.somtech.config.RegistrationConfig;
 import org.somtech.dto.*;
-import org.somtech.exception.GlobalExceptionHandler;
+import org.somtech.exception.handlers.GlobalExceptionHandler;
 import org.somtech.exception.QrGenerationException;
 import org.somtech.exception.TotpNotInitializedException;
 import org.somtech.model.entity.RefreshToken;
@@ -24,7 +24,7 @@ import org.somtech.model.response.AuthResponse;
 import org.somtech.model.response.TotpSetupResponse;
 import org.somtech.repository.RegistrationConfigRepository;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.*;
+import org.somtech.security.service.*;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -38,8 +38,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.apache.commons.logging.Log;
 
-import java.time.Instant;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @RestController

@@ -21,10 +21,9 @@ import org.somtech.model.response.MeetingResponse;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
-import org.somtech.security.CacheService;
+import org.somtech.security.service.CacheService;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -270,6 +269,7 @@ public class MeetingController {
                             .map(a -> new AttendanceDto(
                                     a.getUser().getId(),
                                     a.getUser().getUsername(),
+                                    a.getUser().getRealName(),
                                     a.getTimestamp(),
                                     a.getStatus().name()))
                             .collect(Collectors.toList());

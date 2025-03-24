@@ -2,7 +2,7 @@ package org.somtech.config;
 
 import org.somtech.model.entity.User;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.CustomUserDetailsService;
+import org.somtech.security.service.CustomUserDetailsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;

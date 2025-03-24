@@ -17,7 +17,7 @@ import org.somtech.model.response.AttendanceResponse;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.CacheService;
+import org.somtech.security.service.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -156,7 +156,6 @@ public class AttendanceController {
             attendanceRepository.save(attendance);
 
             // Clear relevant caches - UPDATED
-            cacheService.evictCacheEntry("meetingDetails", token);  // Use token here
             cacheService.evictCacheEntry("userProfile", user.getId().toString());
 
             return ResponseEntity.ok(new AttendanceResponse("Attendance recorded successfully"));

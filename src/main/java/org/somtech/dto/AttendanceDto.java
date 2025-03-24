@@ -22,6 +22,12 @@ public class AttendanceDto {
             example = "2024-02-25T14:30:00",
             accessMode = Schema.AccessMode.READ_ONLY
     )
+    private String realName;
+    @Schema(
+            description = "Preferred name of user",
+            example = "John Doe",
+            accessMode = Schema.AccessMode.READ_ONLY
+    )
     private LocalDateTime timestamp;
     @Schema(
             description = "Attendance status",
@@ -30,22 +36,17 @@ public class AttendanceDto {
             allowableValues = {"PRESENT", "EXCUSED"}
     )
     private String status;  // Added status field
-
     // Default constructor (required for JPA/JSON serialization)
     public AttendanceDto() {
     }
 
     // Updated constructor with status parameter
-    public AttendanceDto(Long userId, String username, LocalDateTime timestamp, String status) {
+    public AttendanceDto(Long userId, String username, String realName, LocalDateTime timestamp, String status) {
         this.userId = userId;
         this.username = username;
+        this.realName = realName;
         this.timestamp = timestamp;
         this.status = status;
-    }
-
-    // Existing 3-param constructor (keep if needed for other use cases)
-    public AttendanceDto(Long userId, String username, LocalDateTime timestamp) {
-        this(userId, username, timestamp, "PRESENT"); // Default status
     }
 
     // Getters and setters
@@ -57,4 +58,6 @@ public class AttendanceDto {
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getRealName() { return realName; }
+    public void setRealName(String realName) { this.realName = realName; }
 }

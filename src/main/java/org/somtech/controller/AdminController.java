@@ -2,9 +2,7 @@ package org.somtech.controller;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
-import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -19,7 +17,7 @@ import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
-import org.somtech.security.CacheService;
+import org.somtech.security.service.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -33,7 +31,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 @RestController
@@ -630,6 +627,7 @@ public class AdminController {
                 .body(new AttendanceDto(
                         savedAttendance.getUser().getId(),
                         savedAttendance.getUser().getUsername(),
+                        savedAttendance.getUser().getRealName(),
                         savedAttendance.getTimestamp(),
                         savedAttendance.getStatus().toString()
                 ));

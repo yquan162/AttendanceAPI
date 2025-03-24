@@ -1,13 +1,13 @@
 package org.somtech.config;
 
-import org.somtech.exception.CustomAccessDeniedHandler;
+import org.somtech.exception.handlers.CustomAccessDeniedHandler;
 import org.somtech.filter.IpRateLimitFilter;
-import org.somtech.security.AccessLevelService;
-import org.somtech.security.AccessLevelWebSecurityExpressionHandler;
-import org.somtech.security.CustomUserDetailsService;
+import org.somtech.security.service.AccessLevelService;
+import org.somtech.security.handlers.AccessLevelWebSecurityExpressionHandler;
+import org.somtech.security.service.CustomUserDetailsService;
 import org.somtech.security.JsonAuthenticationEntryPoint;
-import org.somtech.security.JwtAuthFilter;
-import org.somtech.security.JwtService;
+import org.somtech.filter.JwtAuthFilter;
+import org.somtech.security.service.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
