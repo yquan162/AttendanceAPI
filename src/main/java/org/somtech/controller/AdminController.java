@@ -822,4 +822,44 @@ public class AdminController {
                 taskInfo
         );
     }
+    @GetMapping("/users/search")
+    @Operation(
+            summary = "Search users",
+            description = "Search users by username, real name, or email for autocomplete",
+            parameters = {
+                    @Parameter(name = "query", description = "Search term", example = "john"),
+                    @Parameter(name = "limit", description = "Maximum results to return", example = "10")
+            }
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Users matching search criteria",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = UserAutocompleteDto.class)
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1, 2})
+    public ResponseEntity<List<UserAutocompleteDto>> searchUsers(
+            @RequestParam String query,
+            @RequestParam(defaultValue = "10") int limit) {
+
+        Pageable pageable = PageRequest.of(0, limit);
+        List<User> users = userRepository.findBySearchTerm(query, pageable);
+
+        List<UserAutocompleteDto> result = users.stream()
+                .map(user -> new UserAutocompleteDto(
+                        user.getId(),
+                        user.getUsername(),
+                        user.getRealName(),
+                        user.getEmail(),
+                        user.getRole()
+                ))
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(result);
+    }
 }
