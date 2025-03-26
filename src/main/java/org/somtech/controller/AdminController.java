@@ -587,6 +587,7 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1, 2})
     public ResponseEntity<?> removeAttendance(
             @Parameter(description = "Username of user to modify", example = "john_doe")
             @PathVariable String username,
@@ -644,6 +645,7 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1, 2})
     public ResponseEntity<AttendanceDto> addAttendance(
             @Parameter(description = "Username to add attendance for", example = "john_doe")
             @PathVariable String username,
@@ -708,6 +710,7 @@ public class AdminController {
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1, 2})
     public ResponseEntity<UserProfileDto> getUserProfile(@PathVariable String identifier) {
         // First, determine if this is a username or ID
         User user;

@@ -28,6 +28,7 @@ import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.MeetingSubteamRepository;
 import org.somtech.repository.SubteamRepository;
+import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.service.CacheService;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +56,7 @@ import java.util.stream.Collectors;
         description = "Meeting management operations (Admin only)"
 )
 @RequestMapping("/api/admin")
+@RequiresAccessLevel({0, 1, 2})
 public class MeetingController {
     private static final Logger log = LoggerFactory.getLogger(MeetingController.class);
 
