@@ -2,6 +2,7 @@ package org.somtech.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.somtech.model.entity.Meeting;
+import org.somtech.model.enumerated.MeetingScope;
 import org.somtech.model.enumerated.MeetingType;
 import org.somtech.util.QrCodeGenerator;
 
@@ -19,6 +20,7 @@ public class MeetingDto {
     private String name;
     private String qrCodeImage;
     private int points;
+    private MeetingScope scope;
 
     public MeetingDto() {
     }
@@ -30,8 +32,9 @@ public class MeetingDto {
         this.token = meeting.getToken();
         this.active = meeting.isActive();
         this.createdAt = meeting.getCreatedAt();
-        this.name = meeting.getName();  // <-- Added mapping
+        this.name = meeting.getName();
         this.points = meeting.getPoints();
+        this.scope = meeting.getScope();
         try {
             String qrData = "https://somtech.mx/api/attendance/scan/" + this.token;
             this.qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
@@ -55,8 +58,10 @@ public class MeetingDto {
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
-    public String getQrCodeImage() {
-        return qrCodeImage;
-    }
+    public String getQrCodeImage() { return qrCodeImage; }
+    public void setQrCodeImage(String qrCodeImage) { this.qrCodeImage = qrCodeImage; }
     public int getPoints() { return points; }
+    public void setPoints(int points) { this.points = points; }
+    public MeetingScope getScope() { return scope; }
+    public void setScope(MeetingScope scope) { this.scope = scope; }
 }

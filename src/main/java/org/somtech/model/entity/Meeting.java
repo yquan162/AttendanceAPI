@@ -1,9 +1,12 @@
 package org.somtech.model.entity;
 
 import jakarta.persistence.*;
+import org.somtech.model.enumerated.MeetingScope;
 import org.somtech.model.enumerated.MeetingType;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 public class Meeting {
@@ -36,6 +39,13 @@ public class Meeting {
 
     @Column(nullable = false)
     private int points;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "scope", nullable = false)
+    private MeetingScope scope = MeetingScope.GLOBAL;
+
+    @OneToMany(mappedBy = "meeting", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<MeetingSubteam> meetingSubteams = new HashSet<>();
 
     // Getters and setters
 
@@ -98,4 +108,25 @@ public class Meeting {
     public int getPoints() { return points; }
 
     public void setPoints(int points) { this.points = points; }
+
+    public MeetingScope getScope() { return scope; }
+
+    public void setScope(MeetingScope scope) { this.scope = scope; }
+
+    public Set<MeetingSubteam> getMeetingSubteams() { return meetingSubteams; }
+
+    public void setMeetingSubteams(Set<MeetingSubteam> meetingSubteams) { this.meetingSubteams = meetingSubteams; }
+
+    // Helper method to add a subteam to a multi-subteam meeting
+    public void addSubteam(Subteam subteam) {
+        MeetingSubteam meetingSubteam = new MeetingSubteam();
+        meetingSubteam.setMeeting(this);
+        meetingSubteam.setSubteam(subteam);
+        this.meetingSubteams.add(meetingSubteam);
+    }
+
+    // Helper method to remove a subteam from a multi-subteam meeting
+    public void removeSubteam(Subteam subteam) {
+        this.meetingSubteams.removeIf(ms -> ms.getSubteam().getId().equals(subteam.getId()));
+    }
 }

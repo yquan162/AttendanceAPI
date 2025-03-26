@@ -234,9 +234,34 @@ public class UserController {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
+        // Get the user's subteams
+        List<Subteam> leadSubteams = subteamRepository.findByLeadId(user.getId());
+        List<SubteamCoLead> coLeadSubteams = subteamCoLeadRepository.findByUserId(user.getId());
+        List<SubteamMember> memberSubteams = subteamMemberRepository.findByUserId(user.getId());
+
+        // Collect all subteam names the user is associated with
+        List<String> subteamNames = new ArrayList<>();
+
+        // Add the names of subteams the user is a lead for
+        leadSubteams.forEach(s -> subteamNames.add(s.getName()));
+
+        // Add the names of subteams the user is a co-lead for
+        coLeadSubteams.forEach(cl -> subteamNames.add(cl.getSubteam().getName()));
+
+        // Add the names of subteams the user is a member of
+        memberSubteams.forEach(m -> subteamNames.add(m.getSubteam().getName()));
+
+        // Collect subteam IDs for MULTI_SUBTEAM meetings
+        List<Long> subteamIds = new ArrayList<>();
+        leadSubteams.forEach(s -> subteamIds.add(s.getId()));
+        coLeadSubteams.forEach(cl -> subteamIds.add(cl.getSubteam().getId()));
+        memberSubteams.forEach(m -> subteamIds.add(m.getSubteam().getId()));
 
         Pageable pageable = PageRequest.of(page, size);
-        Page<Meeting> meetingsPage = meetingRepository.findMeetingsNotAttendedByUser(user, pageable);
+
+        // Use the repository method to find relevant unattended meetings
+        Page<Meeting> meetingsPage = meetingRepository.findRelevantMeetingsNotAttendedByUser(
+                user, subteamNames, subteamIds, pageable);
 
         List<UnattendedMeetingDto> content = meetingsPage.getContent()
                 .stream()

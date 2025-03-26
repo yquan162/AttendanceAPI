@@ -1,15 +1,42 @@
 package org.somtech.model.request;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import org.somtech.model.enumerated.MeetingScope;
+
+import java.util.List;
 
 public class MeetingRequest {
-    private String meetingType; // "GENERAL", "SUBTEAM", or "TEAM_GENERAL"
-    private String subteam;     // Optional – required for SUBTEAM meetings
+    @Schema(description = "Meeting type", example = "GENERAL", allowableValues = {"GENERAL", "SUBTEAM", "TEAM_GENERAL", "CUSTOM"})
+    private String meetingType; // "GENERAL", "SUBTEAM", "TEAM_GENERAL", or "CUSTOM"
+
+    @Schema(description = "Subteam name (required for SUBTEAM scope/type)", example = "SOFTWARE")
+    private String subteam;     // Optional – required for SUBTEAM scope meetings
+
+    @Schema(description = "Name of the meeting", example = "Weekly Team Sync", required = true)
     private String name;
+
+    @Schema(description = "Custom meeting type name (for CUSTOM type)", example = "Hackathon")
     private String customTypeName;
+
+    @Schema(description = "Custom meeting category (for CUSTOM type)", example = "Special Events")
     private String customCategory;
-    @Schema(description = "Points awarded (only for CUSTOM type, defaults to 1)")
+
+    @Schema(description = "Points awarded (only for CUSTOM type, defaults to 1)", example = "2")
     private Integer points;
+
+    @Schema(
+            description = "Visibility scope of the meeting",
+            example = "GLOBAL",
+            allowableValues = {"GLOBAL", "SUBTEAM", "MULTI_SUBTEAM"},
+            defaultValue = "GLOBAL"
+    )
+    private MeetingScope scope = MeetingScope.GLOBAL;
+
+    @Schema(
+            description = "Subteam IDs for multi-subteam meetings, or single ID for SUBTEAM scope",
+            example = "[1, 2, 3]"
+    )
+    private List<Long> subteamIds;
 
     public MeetingRequest() {
     }
@@ -61,5 +88,35 @@ public class MeetingRequest {
 
     public void setPoints(Integer points) {
         this.points = points;
+    }
+
+    public MeetingScope getScope() {
+        return scope;
+    }
+
+    public void setScope(MeetingScope scope) {
+        this.scope = scope;
+    }
+
+    public List<Long> getSubteamIds() {
+        return subteamIds;
+    }
+
+    public void setSubteamIds(List<Long> subteamIds) {
+        this.subteamIds = subteamIds;
+    }
+
+    @Override
+    public String toString() {
+        return "MeetingRequest{" +
+                "meetingType='" + meetingType + '\'' +
+                ", subteam='" + subteam + '\'' +
+                ", name='" + name + '\'' +
+                ", customTypeName='" + customTypeName + '\'' +
+                ", customCategory='" + customCategory + '\'' +
+                ", points=" + points +
+                ", scope=" + scope +
+                ", subteamIds=" + subteamIds +
+                '}';
     }
 }

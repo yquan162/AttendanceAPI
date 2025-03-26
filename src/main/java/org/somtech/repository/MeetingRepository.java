@@ -16,9 +16,30 @@ import java.util.Optional;
 public interface MeetingRepository extends JpaRepository<Meeting, Long> {
     Optional<Meeting> findByToken(String token);
     List<Meeting> findByNameContainingIgnoreCase(String name);
+
     @Query("SELECT m FROM Meeting m WHERE NOT EXISTS " +
             "(SELECT a FROM Attendance a WHERE a.meeting = m AND a.user = :user)")
     List<Meeting> findMeetingsNotAttendedByUser(@Param("user") User user);
-    @Query("SELECT m FROM Meeting m WHERE NOT EXISTS (SELECT a FROM Attendance a WHERE a.meeting = m AND a.user = :user)")
-    Page<Meeting> findMeetingsNotAttendedByUser(@Param("user") User user, Pageable pageable);
+
+    @Query("SELECT DISTINCT m FROM Meeting m " +
+            "LEFT JOIN m.meetingSubteams ms " +
+            "WHERE NOT EXISTS (SELECT a FROM Attendance a WHERE a.meeting = m AND a.user = :user) " +
+            "AND (m.scope = 'GLOBAL' " +
+            "OR (m.scope = 'SUBTEAM' AND m.subteam IN :subteamNames) " +
+            "OR (m.scope = 'MULTI_SUBTEAM' AND ms.subteam.id IN :subteamIds))")
+    Page<Meeting> findRelevantMeetingsNotAttendedByUser(
+            @Param("user") User user,
+            @Param("subteamNames") List<String> subteamNames,
+            @Param("subteamIds") List<Long> subteamIds,
+            Pageable pageable);
+
+    @Query("SELECT DISTINCT m FROM Meeting m " +
+            "LEFT JOIN m.meetingSubteams ms " +
+            "WHERE m.scope = 'GLOBAL' " +
+            "OR (m.scope = 'SUBTEAM' AND m.subteam IN :subteamNames) " +
+            "OR (m.scope = 'MULTI_SUBTEAM' AND ms.subteam.id IN :subteamIds)")
+    Page<Meeting> findMeetingsRelevantToUser(
+            @Param("subteamNames") List<String> subteamNames,
+            @Param("subteamIds") List<Long> subteamIds,
+            Pageable pageable);
 }

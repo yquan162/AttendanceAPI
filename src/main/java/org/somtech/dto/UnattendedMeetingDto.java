@@ -1,6 +1,7 @@
 package org.somtech.dto;
 
 import org.somtech.model.entity.Meeting;
+import org.somtech.model.enumerated.MeetingScope;
 import org.somtech.model.enumerated.MeetingType;
 
 import java.time.LocalDateTime;
@@ -11,6 +12,8 @@ public class UnattendedMeetingDto {
     private MeetingType meetingType;
     private LocalDateTime createdAt;
     private String token;
+    private MeetingScope scope;
+    private String subteam;
 
     public UnattendedMeetingDto(Meeting meeting) {
         this.id = meeting.getId();
@@ -18,6 +21,8 @@ public class UnattendedMeetingDto {
         this.meetingType = meeting.getMeetingType();
         this.createdAt = meeting.getCreatedAt();
         this.token = meeting.getToken();
+        this.scope = meeting.getScope();
+        this.subteam = meeting.getSubteam();
     }
 
     // Getters
@@ -26,4 +31,6 @@ public class UnattendedMeetingDto {
     public MeetingType getMeetingType() { return meetingType; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public String getToken() { return token; }
+    public MeetingScope getScope() { return scope; }
+    public String getSubteam() { return subteam; }
 }
