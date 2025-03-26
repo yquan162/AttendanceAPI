@@ -56,6 +56,7 @@ public class AdminInitializer implements CommandLineRunner {
             userDetailsService.updatePassword("admin", ADMIN_PASSWORD);
         }
 
+        /*
         // Handle test user
         if (!userDetailsService.userExists("test")) {
             userDetailsService.saveUser("test", "test", "ROLE_USER", "test@test.test");
@@ -65,6 +66,7 @@ public class AdminInitializer implements CommandLineRunner {
             userRepository.save(test);
             userDetailsService.updatePassword("test", "test");
         }
+        */
     }
 
 }
