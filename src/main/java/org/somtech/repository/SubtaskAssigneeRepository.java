@@ -34,4 +34,7 @@ public interface SubtaskAssigneeRepository extends JpaRepository<SubtaskAssignee
             "JOIN FETCH sa.assignedBy " +
             "WHERE sa.subtask.id = :subtaskId")
     List<SubtaskAssignee> findBySubtaskIdWithUsers(@Param("subtaskId") Long subtaskId);
+    @Modifying
+    @Query("DELETE FROM SubtaskAssignee sa WHERE sa.assignee.id = :userId")
+    void deleteByUserId(@Param("userId") Long userId);
 }

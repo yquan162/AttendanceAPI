@@ -9,6 +9,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.somtech.dto.*;
 import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.AbsenceStatus;
@@ -18,7 +20,9 @@ import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.service.CacheService;
+import org.somtech.security.service.SubteamService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +30,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
@@ -51,8 +56,12 @@ public class AdminController {
     private final SubtaskRepository subtaskRepository;
     private final SubteamCoLeadRepository subteamCoLeadRepository;
     private final SubteamMemberRepository subteamMemberRepository;
+    private final SubtaskAssigneeRepository subtaskAssigneeRepository;
     private final PasswordEncoder passwordEncoder;
     private final CacheService cacheService;
+    private final SubteamService subteamService;
+
+    private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
     @Autowired
     public AdminController(
@@ -65,7 +74,9 @@ public class AdminController {
             SubtaskRepository subtaskRepository,
             SubteamCoLeadRepository subteamCoLeadRepository,
             SubteamMemberRepository subteamMemberRepository,
-            CacheService cacheService
+            SubtaskAssigneeRepository subtaskAssigneeRepository,
+            CacheService cacheService,
+            SubteamService subteamService
     ) {
         this.userRepository = userRepository;
         this.absenceRequestRepository = absenceRequestRepository;
@@ -76,7 +87,9 @@ public class AdminController {
         this.subtaskRepository = subtaskRepository;
         this.subteamCoLeadRepository = subteamCoLeadRepository;
         this.subteamMemberRepository = subteamMemberRepository;
+        this.subtaskAssigneeRepository = subtaskAssigneeRepository;
         this.cacheService = cacheService;
+        this.subteamService = subteamService;
     }
 
     @Operation(
@@ -153,6 +166,7 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @DeleteMapping("/users/{id}")
+    @Transactional
     public ResponseEntity<?> deleteUser(@PathVariable Long id) {
         User user = userRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -164,10 +178,53 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot delete original admin user");
         }
 
-        userRepository.delete(user);
-        cacheService.evictCacheEntry("userProfile", user.getId().toString());
+        try {
+            // 1. If user is a lead of any subteam, remove them
+            List<Subteam> leadSubteams = subteamRepository.findByLeadId(id);
+            for (Subteam subteam : leadSubteams) {
+                subteamService.removeLead(subteam.getId());
+            }
 
-        return ResponseEntity.ok().build();
+            // 2. If user is a co-lead of any subteam, remove them
+            List<SubteamCoLead> coLeadRoles = subteamCoLeadRepository.findByUserId(id);
+            for (SubteamCoLead coLead : coLeadRoles) {
+                subteamService.removeCoLead(coLead.getSubteam().getId(), id);
+            }
+
+            // 3. If user is a member of any subteam, remove them
+            List<SubteamMember> memberRoles = subteamMemberRepository.findByUserId(id);
+            for (SubteamMember member : memberRoles) {
+                subteamService.removeMember(member.getSubteam().getId(), id);
+            }
+
+            // 4. Remove from subtask assignees
+            subtaskAssigneeRepository.deleteByUserId(id);
+
+            // 5. Remove from subteam roles
+            subteamCoLeadRepository.deleteByUserId(id);
+            subteamMemberRepository.deleteByUserId(id);
+
+            // 6. Remove attendance records
+            attendanceRepository.deleteByUserId(id);
+
+            // 7. Remove absence requests
+            absenceRequestRepository.deleteByUserId(id);
+
+            // 8. Finally delete the user
+            userRepository.delete(user);
+
+            // Clear everything
+            cacheService.clearAllCaches();
+
+            return ResponseEntity.ok().build();
+        } catch (Exception e) {
+            // Log the error and return a more informative error message
+            log.error("Error deleting user with ID {}: {}", id, e.getMessage(), e);
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Failed to delete user: " + e.getMessage()
+            );
+        }
     }
 
     @PutMapping("/users/{id}/role")

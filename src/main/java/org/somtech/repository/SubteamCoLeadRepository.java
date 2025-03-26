@@ -3,6 +3,7 @@ package org.somtech.repository;
 import org.somtech.model.entity.SubteamCoLead;
 import org.somtech.model.entity.SubteamUserId;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,4 +15,7 @@ public interface SubteamCoLeadRepository extends JpaRepository<SubteamCoLead, Su
     boolean existsBySubteamIdAndUserId(@Param("subteamId") Long subteamId, @Param("userId") Long userId);
     @Query("SELECT c FROM SubteamCoLead c LEFT JOIN FETCH c.user WHERE c.subteam.id = :subteamId")
     List<SubteamCoLead> findCoLeadsBySubteamId(@Param("subteamId") Long subteamId);
+    @Modifying
+    @Query("DELETE FROM SubteamCoLead scl WHERE scl.user.id = :userId")
+    void deleteByUserId(@Param("userId") Long userId);
 }
