@@ -78,28 +78,62 @@ public class RefreshTokenService {
         RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
-        if (!refreshToken.isValid()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is expired or revoked");
+        // Check if token is valid (not expired and not revoked)
+        if (!refreshToken.isActive()) {
+            logger.warn("Attempt to use inactive refresh token: {}", token);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is inactive");
         }
 
-        // Generate a new refresh token to replace the current one (token rotation)
-        RefreshToken newRefreshToken = new RefreshToken();
-        newRefreshToken.setUser(refreshToken.getUser());
-        newRefreshToken.setToken(generateTokenString());
-        newRefreshToken.setExpiryDate(Instant.now().plusSeconds(refreshTokenExpirationDays * 24 * 60 * 60));
-        newRefreshToken.setIssuedAt(Instant.now());
-        newRefreshToken.setIssuedByIp(ipAddress);
-        newRefreshToken.setActive(true);
-        refreshTokenRepository.save(newRefreshToken);
+        if (refreshToken.getExpiryDate().isBefore(Instant.now())) {
+            logger.warn("Attempt to use expired refresh token: {}", token);
+            // Deactivate the expired token
+            refreshToken.setActive(false);
+            refreshTokenRepository.save(refreshToken);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token is expired");
+        }
 
-        // Revoke the current refresh token
-        refreshToken.setRevokedAt(Instant.now());
-        refreshToken.setRevokedByIp(ipAddress);
-        refreshToken.setReplacedByToken(newRefreshToken.getToken());
-        refreshToken.setActive(false);
-        refreshTokenRepository.save(refreshToken);
+        if (refreshToken.getRevokedAt() != null) {
+            logger.warn("Attempt to use revoked refresh token: {}", token);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token has been revoked");
+        }
 
-        return refreshToken.getUser().getUsername();
+        // Optional IP validation - can be commented out if you want to allow users to use tokens from different locations
+        if (!ipAddress.equals(refreshToken.getIssuedByIp())) {
+            logger.warn("IP address mismatch for token. Original: {}, Current: {}",
+                    refreshToken.getIssuedByIp(), ipAddress);
+            // Consider whether to revoke the token here based on your security policy
+            // For high-security applications, you might want to revoke the token:
+            // revokeRefreshToken(token, ipAddress);
+            // throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token used from unexpected location");
+        }
+
+        // Get the username associated with the token
+        String username = refreshToken.getUser().getUsername();
+
+        // Check if token is close to expiry (e.g., less than 25% of its lifetime remaining)
+        // If not close to expiry, don't create a new token - this is the key change
+        Instant tokenIssueTime = refreshToken.getIssuedAt();
+        Instant tokenExpiryTime = refreshToken.getExpiryDate();
+        long totalLifetimeSeconds = tokenExpiryTime.getEpochSecond() - tokenIssueTime.getEpochSecond();
+        long remainingLifetimeSeconds = tokenExpiryTime.getEpochSecond() - Instant.now().getEpochSecond();
+        double remainingPercentage = (double) remainingLifetimeSeconds / totalLifetimeSeconds;
+
+        // Only rotate token if it's close to expiry (less than 25% remaining)
+        if (remainingPercentage < 0.25) {
+            logger.info("Refresh token for user {} has {}% lifetime remaining, rotation needed",
+                    username, String.format("%.1f", remainingPercentage * 100));
+
+            // We don't need to create a new token here since the controller will do it
+            // This is important to maintain compatibility with your existing controller flow
+        } else {
+            logger.info("Refresh token for user {} still has {}% lifetime remaining, not rotating",
+                    username, String.format("%.1f", remainingPercentage * 100));
+        }
+
+        // Record this successful validation as an access event (for audit purposes)
+        logger.info("Token ID {} accessed from IP {}", refreshToken.getId(), ipAddress);
+
+        return username;
     }
 
     /**
@@ -107,13 +141,46 @@ public class RefreshTokenService {
      */
     @Transactional
     public void revokeRefreshToken(String token, String ipAddress) {
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Refresh token not found"));
+        try {
+            RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Refresh token not found"));
 
-        refreshToken.setRevokedAt(Instant.now());
-        refreshToken.setRevokedByIp(ipAddress);
-        refreshToken.setActive(false);
-        refreshTokenRepository.save(refreshToken);
+            // Check if token is already revoked
+            if (refreshToken.getRevokedAt() != null) {
+                logger.warn("Attempt to revoke an already revoked token. Token ID: {}, User: {}, Original revocation: {}, IP: {}",
+                        refreshToken.getId(),
+                        refreshToken.getUser().getUsername(),
+                        refreshToken.getRevokedAt(),
+                        ipAddress);
+                return;
+            }
+
+            // Log token revocation
+            logger.info("Revoking refresh token. Token ID: {}, User: {}, Issued at: {}, Issued from IP: {}, Revoked from IP: {}",
+                    refreshToken.getId(),
+                    refreshToken.getUser().getUsername(),
+                    refreshToken.getIssuedAt(),
+                    refreshToken.getIssuedByIp(),
+                    ipAddress);
+
+            // Revoke the token
+            refreshToken.setRevokedAt(Instant.now());
+            refreshToken.setRevokedByIp(ipAddress);
+            refreshToken.setActive(false);
+            refreshTokenRepository.save(refreshToken);
+
+            // Log successful revocation
+            logger.debug("Successfully revoked token ID: {} for user: {}",
+                    refreshToken.getId(),
+                    refreshToken.getUser().getUsername());
+        } catch (ResponseStatusException e) {
+            logger.warn("Failed to revoke refresh token: Token not found. IP: {}", ipAddress);
+            throw e;
+        } catch (Exception e) {
+            logger.error("Unexpected error while revoking refresh token", e);
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "An error occurred while revoking the refresh token");
+        }
     }
 
     /**
