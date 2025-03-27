@@ -361,13 +361,22 @@ public class AuthController {
         // Generate new access token
         String accessToken = jwtService.generateAccessToken(username);
 
-        // Generate new refresh token
-        RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(username, clientIp);
+        // Check if token rotation is needed
+        String refreshToken = request.getRefreshToken(); // Default to using existing token
 
-        // Return the new tokens
+        if (refreshTokenService.needsTokenRotation(request.getRefreshToken())) {
+            // Only generate new refresh token if rotation is needed
+            RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(username, clientIp);
+            refreshToken = newRefreshToken.getToken();
+            logger.info("Generated new refresh token due to rotation policy");
+        } else {
+            logger.info("Reusing existing refresh token as it still has sufficient lifetime");
+        }
+
+        // Return the tokens (either new or existing refresh token)
         AuthResponse response = new AuthResponse(
                 accessToken,
-                newRefreshToken.getToken(),
+                refreshToken,
                 jwtService.getAccessTokenExpirationTime()
         );
 
@@ -523,3 +532,4 @@ public class AuthController {
         }
     }
 }
+

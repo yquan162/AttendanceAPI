@@ -97,37 +97,21 @@ public class RefreshTokenService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token has been revoked");
         }
 
-        // Optional IP validation - can be commented out if you want to allow users to use tokens from different locations
+        // Optional IP validation
         if (!ipAddress.equals(refreshToken.getIssuedByIp())) {
             logger.warn("IP address mismatch for token. Original: {}, Current: {}",
                     refreshToken.getIssuedByIp(), ipAddress);
-            // Consider whether to revoke the token here based on your security policy
-            // For high-security applications, you might want to revoke the token:
-            // revokeRefreshToken(token, ipAddress);
-            // throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Refresh token used from unexpected location");
         }
 
         // Get the username associated with the token
         String username = refreshToken.getUser().getUsername();
 
-        // Check if token is close to expiry (e.g., less than 25% of its lifetime remaining)
-        // If not close to expiry, don't create a new token - this is the key change
-        Instant tokenIssueTime = refreshToken.getIssuedAt();
-        Instant tokenExpiryTime = refreshToken.getExpiryDate();
-        long totalLifetimeSeconds = tokenExpiryTime.getEpochSecond() - tokenIssueTime.getEpochSecond();
-        long remainingLifetimeSeconds = tokenExpiryTime.getEpochSecond() - Instant.now().getEpochSecond();
-        double remainingPercentage = (double) remainingLifetimeSeconds / totalLifetimeSeconds;
-
-        // Only rotate token if it's close to expiry (less than 25% remaining)
-        if (remainingPercentage < 0.25) {
-            logger.info("Refresh token for user {} has {}% lifetime remaining, rotation needed",
-                    username, String.format("%.1f", remainingPercentage * 100));
-
-            // We don't need to create a new token here since the controller will do it
-            // This is important to maintain compatibility with your existing controller flow
+        // Log whether rotation is needed (but don't calculate it here since we have a separate method)
+        boolean needsRotation = needsTokenRotation(token);
+        if (needsRotation) {
+            logger.info("Refresh token for user {} needs rotation", username);
         } else {
-            logger.info("Refresh token for user {} still has {}% lifetime remaining, not rotating",
-                    username, String.format("%.1f", remainingPercentage * 100));
+            logger.info("Refresh token for user {} does not need rotation", username);
         }
 
         // Record this successful validation as an access event (for audit purposes)
@@ -278,5 +262,20 @@ public class RefreshTokenService {
         }
 
         return ipAddress;
+    }
+    /**
+     * Checks if a token needs rotation based on remaining lifetime
+     */
+    public boolean needsTokenRotation(String token) {
+        RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
+
+        Instant tokenIssueTime = refreshToken.getIssuedAt();
+        Instant tokenExpiryTime = refreshToken.getExpiryDate();
+        long totalLifetimeSeconds = tokenExpiryTime.getEpochSecond() - tokenIssueTime.getEpochSecond();
+        long remainingLifetimeSeconds = tokenExpiryTime.getEpochSecond() - Instant.now().getEpochSecond();
+        double remainingPercentage = (double) remainingLifetimeSeconds / totalLifetimeSeconds;
+
+        return remainingPercentage < 0.25;
     }
 }
