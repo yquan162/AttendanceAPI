@@ -32,4 +32,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("DELETE FROM RefreshToken rt WHERE rt.expiryDate < :before")
     int deleteOldTokens(@Param("before") Instant before);
+
+    @Modifying
+    @Query("DELETE FROM RefreshToken rt WHERE rt.revokedAt IS NOT NULL")
+    int deleteAllRevokedTokens();
 }

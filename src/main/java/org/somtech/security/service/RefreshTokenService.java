@@ -190,13 +190,22 @@ public class RefreshTokenService {
     @Scheduled(cron = "0 0 * * * *") // Run once an hour
     @Transactional
     public void cleanupExpiredTokens() {
+        logger.info("Starting token cleanup job at {}", Instant.now());
+
         // Deactivate expired tokens
         int deactivated = refreshTokenRepository.deactivateExpiredTokens(Instant.now());
 
-        // Delete tokens that are more than 7 days expired
-        int deleted = refreshTokenRepository.deleteOldTokens(Instant.now().minusSeconds(7 * 24 * 60 * 60));
+        // Define retention period for expired tokens (e.g., 7 days)
+        Instant retentionCutoff = Instant.now().minusSeconds(7 * 24 * 60 * 60);
 
-        logger.info("Cleanup job: {} tokens deactivated, {} tokens deleted", deactivated, deleted);
+        // Delete tokens that are more than 7 days expired
+        int deletedExpired = refreshTokenRepository.deleteOldTokens(retentionCutoff);
+
+        // Delete ALL revoked tokens immediately
+        int deletedRevoked = refreshTokenRepository.deleteAllRevokedTokens();
+
+        logger.info("Cleanup job: {} tokens deactivated, {} expired tokens deleted, {} revoked tokens deleted",
+                deactivated, deletedExpired, deletedRevoked);
     }
 
     /**
@@ -271,22 +280,5 @@ public class RefreshTokenService {
         }
 
         return ipAddress;
-    }
-    /**
-     * Checks if a token needs rotation based on remaining lifetime
-     */
-    public boolean needsTokenRotation(String token) {
-        RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
-
-        Instant tokenIssueTime = refreshToken.getIssuedAt();
-        Instant tokenExpiryTime = refreshToken.getExpiryDate();
-        long totalLifetimeSeconds = tokenExpiryTime.getEpochSecond() - tokenIssueTime.getEpochSecond();
-        long remainingLifetimeSeconds = tokenExpiryTime.getEpochSecond() - Instant.now().getEpochSecond();
-        double remainingPercentage = (double) remainingLifetimeSeconds / totalLifetimeSeconds;
-        logger.info("Token has {}% remaining lifetime", remainingPercentage * 100);
-        logger.info("Lifetime info: {}/{} seconds consumed", totalLifetimeSeconds-remainingLifetimeSeconds, totalLifetimeSeconds);
-
-        return remainingPercentage < 0.25;
     }
 }
