@@ -97,6 +97,9 @@ public class SetupWizard {
             
             # Enable Caffeine cache statistics
             spring.cache.caffeine.spec=recordStats
+            
+            # Disable ANSI on output
+            spring.output.ansi.enabled=never
             """;
 
     public static void runSetupIfNeeded() throws IOException {
