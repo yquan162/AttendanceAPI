@@ -18,6 +18,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 
 @Service
 public class RefreshTokenService {
@@ -74,7 +76,7 @@ public class RefreshTokenService {
      * Validates a refresh token and returns the associated username if valid
      */
     @Transactional
-    public String validateRefreshToken(String token, String ipAddress) {
+    public Map<String, Object> validateRefreshToken(String token, String ipAddress) {
         RefreshToken refreshToken = refreshTokenRepository.findByToken(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid refresh token"));
 
@@ -106,18 +108,25 @@ public class RefreshTokenService {
         // Get the username associated with the token
         String username = refreshToken.getUser().getUsername();
 
-        // Log whether rotation is needed (but don't calculate it here since we have a separate method)
-        boolean needsRotation = needsTokenRotation(token);
-        if (needsRotation) {
-            logger.info("Refresh token for user {} needs rotation", username);
-        } else {
-            logger.info("Refresh token for user {} does not need rotation", username);
-        }
+        // Calculate if rotation is needed
+        Instant tokenIssueTime = refreshToken.getIssuedAt();
+        Instant tokenExpiryTime = refreshToken.getExpiryDate();
+        long totalLifetimeSeconds = tokenExpiryTime.getEpochSecond() - tokenIssueTime.getEpochSecond();
+        long remainingLifetimeSeconds = tokenExpiryTime.getEpochSecond() - Instant.now().getEpochSecond();
+        double remainingPercentage = (double) remainingLifetimeSeconds / totalLifetimeSeconds;
+        boolean needsRotation = remainingPercentage < 0.25;
+
+        logger.info("Token has {}% remaining lifetime", remainingPercentage * 100);
+        logger.info("Lifetime info: {}/{} seconds consumed", totalLifetimeSeconds-remainingLifetimeSeconds, totalLifetimeSeconds);
 
         // Record this successful validation as an access event (for audit purposes)
         logger.info("Token ID {} accessed from IP {}", refreshToken.getId(), ipAddress);
 
-        return username;
+        Map<String, Object> result = new HashMap<>();
+        result.put("username", username);
+        result.put("needsRotation", needsRotation);
+
+        return result;
     }
 
     /**

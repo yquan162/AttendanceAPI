@@ -38,6 +38,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.apache.commons.logging.Log;
 
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @RestController
@@ -355,8 +356,10 @@ public class AuthController {
         // Extract IP address
         String clientIp = refreshTokenService.getClientIp(servletRequest);
 
-        // Validate refresh token and get username
-        String username = refreshTokenService.validateRefreshToken(request.getRefreshToken(), clientIp);
+        // Validate refresh token and get username and rotation need
+        Map<String, Object> validationResult = refreshTokenService.validateRefreshToken(request.getRefreshToken(), clientIp);
+        String username = (String) validationResult.get("username");
+        boolean needsRotation = (boolean) validationResult.get("needsRotation");
 
         // Generate new access token
         String accessToken = jwtService.generateAccessToken(username);
@@ -364,7 +367,7 @@ public class AuthController {
         // Check if token rotation is needed
         String refreshToken = request.getRefreshToken(); // Default to using existing token
 
-        if (refreshTokenService.needsTokenRotation(request.getRefreshToken())) {
+        if (needsRotation) {
             // Only generate new refresh token if rotation is needed
             RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(username, clientIp);
             refreshToken = newRefreshToken.getToken();
