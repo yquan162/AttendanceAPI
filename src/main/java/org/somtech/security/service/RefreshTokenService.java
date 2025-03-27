@@ -275,6 +275,8 @@ public class RefreshTokenService {
         long totalLifetimeSeconds = tokenExpiryTime.getEpochSecond() - tokenIssueTime.getEpochSecond();
         long remainingLifetimeSeconds = tokenExpiryTime.getEpochSecond() - Instant.now().getEpochSecond();
         double remainingPercentage = (double) remainingLifetimeSeconds / totalLifetimeSeconds;
+        logger.info("Token has {}% remaining lifetime", remainingPercentage * 100);
+        logger.info("Lifetime info: {}/{} seconds consumed", totalLifetimeSeconds-remainingLifetimeSeconds, totalLifetimeSeconds);
 
         return remainingPercentage < 0.25;
     }
