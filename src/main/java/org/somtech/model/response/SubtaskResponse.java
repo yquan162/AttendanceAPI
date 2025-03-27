@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 public record SubtaskResponse(
         Long id,
+        Long subteamId,
         String title,
         String description,
         SubtaskStatus status,
@@ -31,6 +32,7 @@ public record SubtaskResponse(
     public SubtaskResponse(Subtask subtask) {
         this(
                 subtask.getId(),
+                subtask.getSubteam().getId(),
                 subtask.getTitle(),
                 subtask.getDescription(),
                 subtask.getStatus(),
