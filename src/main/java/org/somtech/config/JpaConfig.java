@@ -27,27 +27,20 @@ public class JpaConfig {
             DataSource dataSource) {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
         em.setDataSource(dataSource);
-        em.setPackagesToScan("org.somtech.model", "org.somtech.config");
+        // Ensure all relevant entity packages are scanned
+        em.setPackagesToScan("org.somtech.model.entity", "org.somtech.config", "org.somtech.model.request"); // Added request package if entities are there
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
-        vendorAdapter.setGenerateDdl(true);
+        // DDL generation should be false when using Flyway primarily
+        vendorAdapter.setGenerateDdl(false); // Changed from true
         vendorAdapter.setDatabase(Database.POSTGRESQL);
         em.setJpaVendorAdapter(vendorAdapter);
 
         Properties properties = new Properties();
         properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
-        properties.setProperty("hibernate.hbm2ddl.auto", "update");
-
-        // Use Spring's default configuration for naming strategies
-        // This will use appropriate implementations based on Hibernate version
-        properties.setProperty("hibernate.physical_naming_strategy",
-                "org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl");
-        properties.setProperty("hibernate.implicit_naming_strategy",
-                "org.hibernate.boot.model.naming.ImplicitNamingStrategyJpaCompliantImpl");
-
-        // Add debug logging for SQL statements
-        properties.setProperty("hibernate.show_sql", showSql ? "true" : "false");
-        properties.setProperty("hibernate.format_sql", "true");
+        properties.setProperty("hibernate.hbm2ddl.auto", "validate");
+        properties.setProperty("hibernate.show_sql", String.valueOf(showSql));
+        properties.setProperty("hibernate.format_sql", String.valueOf(showSql)); // Only format if showing SQL
 
         em.setJpaProperties(properties);
 
