@@ -129,7 +129,11 @@ public class SubteamController {
     @SecurityRequirement(name = "Bearer Authentication")
     @Operation(summary = "Get subteam details")
     @RequiresAccessLevel(4)
-    public ResponseEntity<SubteamResponse> getSubteamById(@PathVariable Long id) {
+    public ResponseEntity<SubteamResponse> getSubteamById(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page, // Added page parameter
+            @RequestParam(defaultValue = "10") int size // Added size parameter
+            ) {
         // Check cache first
         Object cachedResponse = cacheService.getFromCache("subteamDetails", id);
         if (cachedResponse != null) {
@@ -151,16 +155,17 @@ public class SubteamController {
                         c.getUser().getEmail()))
                 .collect(Collectors.toList());
 
-        // Get members using a separate query
-        Page<SubteamResponse.UserInfo> members = subteamMemberRepository
-                .findBySubteamId(id, PageRequest.of(0, 10))
-                .map(m -> new SubteamResponse.UserInfo(
-                        m.getUser().getId(),
-                        m.getUser().getUsername(),
-                        m.getUser().getRealName(),
-                        m.getUser().getEmail()));
-
-        SubteamResponse response = new SubteamResponse(subteam, coLeads, members);
+                // Get PAGINATED members using a separate query
+                Pageable memberPageable = PageRequest.of(page, size); // Use parameters
+                Page<SubteamResponse.UserInfo> membersPage = subteamMemberRepository
+                    .findBySubteamId(id, memberPageable)
+                    .map(m -> new SubteamResponse.UserInfo(
+                            m.getUser().getId(),
+                            m.getUser().getUsername(),
+                            m.getUser().getRealName(),
+                            m.getUser().getEmail()));
+        // Construct the response, passing the Page object for members
+        SubteamResponse response = new SubteamResponse(subteam, coLeads, membersPage);
 
         // Cache the result
         cacheService.putInCache("subteamDetails", id, response);
