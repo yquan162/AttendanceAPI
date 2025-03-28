@@ -131,21 +131,6 @@ public class CacheService {
         log.info("All meeting caches cleared");
     }
 
-    /**
-     * Clear all caches related to subteam data
-     */
-    @Caching(evict = {
-            @CacheEvict(value = "subteamList", allEntries = true),
-            @CacheEvict(value = "subteamDetails", allEntries = true),
-            @CacheEvict(value = "subteamTasks", allEntries = true)
-    })
-    public void clearAllSubteamCaches() {
-        // Also clear programmatically for redundancy
-        clearCache("subteamList");
-        clearCache("subteamDetails");
-        clearCache("subteamTasks");
-        log.info("All subteam caches cleared");
-    }
 
     /**
      * Clear specific caches related to a user

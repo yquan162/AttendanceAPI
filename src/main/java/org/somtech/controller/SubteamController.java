@@ -134,11 +134,6 @@ public class SubteamController {
             @RequestParam(defaultValue = "0") int page, // Added page parameter
             @RequestParam(defaultValue = "10") int size // Added size parameter
             ) {
-        // Check cache first
-        Object cachedResponse = cacheService.getFromCache("subteamDetails", id);
-        if (cachedResponse != null) {
-            return ResponseEntity.ok((SubteamResponse) cachedResponse);
-        }
 
         // Use a simple findById instead of findByIdWithCoLeads
         Subteam subteam = subteamRepository.findById(id)
@@ -166,9 +161,6 @@ public class SubteamController {
                             m.getUser().getEmail()));
         // Construct the response, passing the Page object for members
         SubteamResponse response = new SubteamResponse(subteam, coLeads, membersPage);
-
-        // Cache the result
-        cacheService.putInCache("subteamDetails", id, response);
 
         return ResponseEntity.ok(response);
     }
@@ -205,7 +197,6 @@ public class SubteamController {
                         m.getUser().getEmail()));
 
         // Clear caches - UPDATED
-        cacheService.evictCacheEntry("subteamDetails", subteamId);
         cacheService.clearCache("subteamList");
         cacheService.evictCacheEntry("userProfile", userId.toString());
 
@@ -346,7 +337,6 @@ public class SubteamController {
                         m.getUser().getEmail()));
 
         // Clear relevant caches - UPDATED
-        cacheService.evictCacheEntry("subteamDetails", subteamId);
         cacheService.clearCache("subteamList");
         cacheService.evictCacheEntry("userProfile", userId.toString());
 
@@ -385,7 +375,6 @@ public class SubteamController {
                         m.getUser().getEmail()));
 
         // Clear relevant caches - UPDATED
-        cacheService.evictCacheEntry("subteamDetails", subteamId);
         cacheService.clearCache("subteamList");
         cacheService.evictCacheEntry("userProfile", userId.toString());
 
@@ -430,7 +419,6 @@ public class SubteamController {
                         m.getUser().getEmail()));
 
         // Clear relevant caches - UPDATED
-        cacheService.evictCacheEntry("subteamDetails", subteamId);
         cacheService.clearCache("subteamList");
 
         // Clear old lead's profile cache if existed
@@ -474,7 +462,6 @@ public class SubteamController {
                         m.getUser().getEmail()));
 
         // Clear relevant caches - UPDATED
-        cacheService.evictCacheEntry("subteamDetails", subteamId);
         cacheService.clearCache("subteamList");
         cacheService.evictCacheEntry("userProfile", userId.toString());
 
@@ -514,7 +501,6 @@ public class SubteamController {
                         m.getUser().getEmail()));
 
         // Clear relevant caches - UPDATED
-        cacheService.evictCacheEntry("subteamDetails", subteamId);
         cacheService.clearCache("subteamList");
         cacheService.evictCacheEntry("userProfile", userId.toString());
 

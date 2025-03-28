@@ -551,7 +551,6 @@ public class UserController {
 
         // Clear cache entries - UPDATED
         cacheService.evictCacheEntry("userProfile", user.getId().toString());
-        cacheService.clearCache("subteamDetails");
 
         return ResponseEntity.ok().build();
     }

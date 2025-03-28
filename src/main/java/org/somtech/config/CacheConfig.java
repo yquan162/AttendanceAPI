@@ -25,7 +25,6 @@ public class CacheConfig {
         List<Cache> caches = new ArrayList<>();
         caches.addAll(createUserCaches());
         caches.addAll(createMeetingCaches());
-        caches.addAll(createSubteamCaches());
         caches.addAll(createAccessLevelCaches());
         caches.addAll(createConfigCaches());
 
@@ -75,22 +74,6 @@ public class CacheConfig {
         return caches;
     }
 
-    /**
-     * Creates caches for subteam-related data
-     */
-    private List<Cache> createSubteamCaches() {
-        List<Cache> caches = new ArrayList<>();
-
-        // Subteam details
-        caches.add(new CaffeineCache("subteamDetails",
-                Caffeine.newBuilder()
-                        .maximumSize(100)
-                        .expireAfterWrite(10, TimeUnit.MINUTES)
-                        .recordStats()
-                        .build()));
-
-        return caches;
-    }
 
     /**
      * Creates caches for access level data

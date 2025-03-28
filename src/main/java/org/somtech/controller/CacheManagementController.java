@@ -73,14 +73,6 @@ public class CacheManagementController {
         return ResponseEntity.ok(Map.of("message", "Meeting caches cleared successfully"));
     }
 
-    @PostMapping("/clear-category/subteam")
-    @Operation(summary = "Clear all subteam-related caches")
-    @ApiResponse(responseCode = "200", description = "Subteam caches cleared successfully")
-    @SecurityRequirement(name = "Bearer Authentication")
-    public ResponseEntity<?> clearSubteamCaches() {
-        cacheService.clearAllSubteamCaches();
-        return ResponseEntity.ok(Map.of("message", "Subteam caches cleared successfully"));
-    }
 
     @GetMapping("/list")
     @Operation(summary = "List all available caches")

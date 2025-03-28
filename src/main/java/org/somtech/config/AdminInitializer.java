@@ -56,17 +56,19 @@ public class AdminInitializer implements CommandLineRunner {
             userDetailsService.updatePassword("admin", ADMIN_PASSWORD);
         }
 
-        /*
+
         // Handle test user
-        if (!userDetailsService.userExists("test")) {
-            userDetailsService.saveUser("test", "test", "ROLE_USER", "test@test.test");
-        } else {
-            User test = userRepository.findByUsername("test").orElseThrow();
-            test.setEmail("test@test.test"); // Ensure email is set correctly
-            userRepository.save(test);
-            userDetailsService.updatePassword("test", "test");
+        for(int i = 0; i < 25; i++) {
+            if (!userDetailsService.userExists("test" + i)) {
+                userDetailsService.saveUser("test" + i, "test" + i, "ROLE_USER", "test" + i+ "@test.test");
+            } else {
+                User test = userRepository.findByUsername("test" + i).orElseThrow();
+                test.setEmail("test" + i+ "@test.test"); // Ensure email is set correctly
+                userRepository.save(test);
+                userDetailsService.updatePassword("test" + i, "test" + i);
+            }
         }
-        */
+
     }
 
 }
