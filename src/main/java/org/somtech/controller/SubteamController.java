@@ -21,18 +21,13 @@ import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.service.SubteamService;
 import org.somtech.security.service.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
@@ -71,14 +66,18 @@ public class SubteamController {
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubteamResponse> createSubteam(@Valid @RequestBody CreateSubteamRequest request) {
         Subteam subteam = subteamService.createSubteam(request.name(), request.description());
-        List<SubteamResponse.UserInfo> emptyCoLeads = new ArrayList<>();
-        Page<SubteamResponse.UserInfo> emptyMembers = Page.empty();
+        List<SubteamResponse.UserInfo> emptyCoLeads = Collections.emptyList(); // Use Collections.emptyList()
 
-        // Clear subteam caches
+        // Create an empty list for the content
+        List<SubteamResponse.UserInfo> emptyMemberList = Collections.emptyList();
+        // Create a default Pageable (e.g., page 0, size 10 or even 0)
+        Pageable defaultPageable = PageRequest.of(0, 10); // Or PageRequest.of(0, 0)
+        // Create a PageImpl with empty content, the default pageable, and 0 total elements
+        Page<SubteamResponse.UserInfo> emptyMembersPage = new PageImpl<>(emptyMemberList, defaultPageable, 0);
         cacheService.clearCache("subteamList");
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new SubteamResponse(subteam, emptyCoLeads, emptyMembers));
+                .body(new SubteamResponse(subteam, emptyCoLeads, emptyMembersPage)); // Pass the new emptyMembersPage
     }
 
     @GetMapping
