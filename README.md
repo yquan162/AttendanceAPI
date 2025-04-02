@@ -4,7 +4,7 @@
 [![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4.2-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![Gradle](https://img.shields.io/badge/Gradle-8.x-blue.svg)](https://gradle.org)
 [![Database](https://img.shields.io/badge/Database-PostgreSQL%2017-blue.svg)](https://www.postgresql.org/)
-[![License](https://img.shields.io/badge/License-MIT%20License-lightgrey.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-MIT%20License-lightgrey.svg)](COPYING)
 
 A robust Spring Boot application designed to manage meeting attendance, user roles, subteams, and tasks within an organization or team. It features JWT authentication with refresh tokens, TOTP-based 2FA, QR code generation for attendance scanning, fine-grained access control, and comprehensive administrative capabilities.
 
