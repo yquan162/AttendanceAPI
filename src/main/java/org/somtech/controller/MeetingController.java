@@ -705,6 +705,7 @@ public class MeetingController {
             @ApiResponse(responseCode = "200", description = "Meeting deleted successfully"),
             @ApiResponse(responseCode = "404", description = "Meeting not found")
     })
+    @Transactional
     public ResponseEntity<Void> deleteMeeting(@PathVariable String token) {
         return meetingRepository.findByToken(token)
                 .map(meeting -> {
