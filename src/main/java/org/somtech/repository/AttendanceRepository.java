@@ -31,7 +31,13 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             "JOIN FETCH a.meeting " +
             "WHERE a.user = :user")
     Page<Attendance> findByUserWithMeeting(@Param("user") User user, Pageable pageable);
+
     @Modifying
     @Query("DELETE FROM Attendance a WHERE a.user.id = :userId")
     void deleteByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("DELETE FROM Attendance a WHERE a.meeting.id = :meetingId")
+    void deleteByMeetingId(@Param("meetingId") Long meetingId);
+
 }

@@ -10,10 +10,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
 
+@Repository
 public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, Long> {
     List<AbsenceRequest> findByUser(User user);
     List<AbsenceRequest> findByStatus(AbsenceStatus status);
@@ -29,4 +31,8 @@ public interface AbsenceRequestRepository extends JpaRepository<AbsenceRequest, 
     @Modifying
     @Query("DELETE FROM AbsenceRequest ar WHERE ar.user.id = :userId")
     void deleteByUserId(@Param("userId") Long userId);
+
+    @Modifying
+    @Query("DELETE FROM AbsenceRequest ar WHERE ar.meeting.id = :meetingId")
+    void deleteByMeetingId(@Param("meetingId") Long meetingId);
 }

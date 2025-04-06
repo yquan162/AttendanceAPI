@@ -24,10 +24,7 @@ import org.somtech.model.request.MeetingRequest;
 import org.somtech.model.request.MeetingStatusRequest;
 import org.somtech.model.response.MeetingResponse;
 import org.somtech.model.response.PaginatedResponse;
-import org.somtech.repository.AttendanceRepository;
-import org.somtech.repository.MeetingRepository;
-import org.somtech.repository.MeetingSubteamRepository;
-import org.somtech.repository.SubteamRepository;
+import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.service.CacheService;
 import org.somtech.util.QrCodeGenerator;
@@ -66,6 +63,7 @@ public class MeetingController {
     private final SubteamRepository subteamRepository;
     private final MeetingSubteamRepository meetingSubteamRepository;
     private final CacheService cacheService;
+    private final AbsenceRequestRepository absenceRequestRepository;
 
     @Autowired
     public MeetingController(
@@ -73,12 +71,13 @@ public class MeetingController {
             AttendanceRepository attendanceRepository,
             SubteamRepository subteamRepository,
             MeetingSubteamRepository meetingSubteamRepository,
-            CacheService cacheService) {
+            CacheService cacheService, AbsenceRequestRepository absenceRequestRepository) {
         this.meetingRepository = meetingRepository;
         this.attendanceRepository = attendanceRepository;
         this.subteamRepository = subteamRepository;
         this.meetingSubteamRepository = meetingSubteamRepository;
         this.cacheService = cacheService;
+        this.absenceRequestRepository = absenceRequestRepository;
     }
 
     @PostMapping("/meetings")
@@ -715,6 +714,8 @@ public class MeetingController {
                     }
 
                     meetingRepository.delete(meeting);
+                    attendanceRepository.deleteByMeetingId(meeting.getId());
+                    absenceRequestRepository.deleteByMeetingId(meeting.getId());
 
                     // Clear meeting QR code cache
                     cacheService.evictCacheEntry("meetingQrCode", token);
