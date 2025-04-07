@@ -719,6 +719,7 @@ public class MeetingController {
 
                     // Clear meeting QR code cache
                     cacheService.evictCacheEntry("meetingQrCode", token);
+                    cacheService.clearCache("userProfile");
 
                     return ResponseEntity.ok().<Void>build();
                 })
