@@ -525,6 +525,8 @@ public class MeetingController {
                             }
                             log.debug("Updating points to: {}", request.getPoints());
                             meeting.setPoints(request.getPoints());
+                            cacheService.clearMeetingCaches(token);
+                            cacheService.clearCache("userProfile");
                         }
                         // If request.getPoints() is null for a CUSTOM meeting, decide if you want to keep old value or set a default/nullify
                         // Current logic keeps the old value if request.getPoints() is null.
