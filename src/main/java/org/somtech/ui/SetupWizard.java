@@ -100,6 +100,9 @@ public class SetupWizard {
             
             # Disable ANSI on output
             spring.output.ansi.enabled=never
+            
+            # Trie cache refresh period
+            user.autocomplete.refresh.rate=3600000
             """;
 
     public static void runSetupIfNeeded() throws IOException {

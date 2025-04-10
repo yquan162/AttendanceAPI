@@ -21,6 +21,8 @@ import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.security.service.CacheService;
 import org.somtech.security.service.SubteamService;
+import org.somtech.security.service.UserAutocompleteService;
+import org.somtech.util.PageableUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
 import org.springframework.data.domain.Page;
@@ -35,8 +37,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
@@ -60,6 +61,7 @@ public class AdminController {
     private final PasswordEncoder passwordEncoder;
     private final CacheService cacheService;
     private final SubteamService subteamService;
+    private final UserAutocompleteService userAutocompleteService;
 
     private static final Logger log = LoggerFactory.getLogger(AdminController.class);
 
@@ -76,7 +78,8 @@ public class AdminController {
             SubteamMemberRepository subteamMemberRepository,
             SubtaskAssigneeRepository subtaskAssigneeRepository,
             CacheService cacheService,
-            SubteamService subteamService
+            SubteamService subteamService,
+            UserAutocompleteService userAutocompleteService
     ) {
         this.userRepository = userRepository;
         this.absenceRequestRepository = absenceRequestRepository;
@@ -90,6 +93,7 @@ public class AdminController {
         this.subtaskAssigneeRepository = subtaskAssigneeRepository;
         this.cacheService = cacheService;
         this.subteamService = subteamService;
+        this.userAutocompleteService = userAutocompleteService;
     }
 
     @Operation(
@@ -828,10 +832,12 @@ public class AdminController {
     @GetMapping("/users/search")
     @Operation(
             summary = "Search users",
-            description = "Search users by username, real name, or email for autocomplete",
+            description = "Search users by username, real name, or email for autocomplete using a trie-based approach",
             parameters = {
                     @Parameter(name = "query", description = "Search term", example = "john"),
-                    @Parameter(name = "limit", description = "Maximum results to return", example = "10")
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Page size", example = "10"),
+                    @Parameter(name = "sort", description = "Sort fields, e.g. username,asc", example = "username,asc")
             }
     )
     @ApiResponses({
@@ -840,29 +846,35 @@ public class AdminController {
                     description = "Users matching search criteria",
                     content = @Content(
                             mediaType = "application/json",
-                            schema = @Schema(implementation = UserAutocompleteDto.class)
+                            schema = @Schema(implementation = PaginatedResponse.class)
                     )
             )
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1, 2})
-    public ResponseEntity<List<UserAutocompleteDto>> searchUsers(
+    public ResponseEntity<PaginatedResponse<UserAutocompleteDto>> searchUsers(
             @RequestParam String query,
-            @RequestParam(defaultValue = "10") int limit) {
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size,
+            @RequestParam(required = false) String[] sort) {
 
-        Pageable pageable = PageRequest.of(0, limit);
-        List<User> users = userRepository.findBySearchTerm(query, pageable);
+        Map<String, String> validSortProperties = PageableUtils.createSortPropertyMap(
+                "username", "realName", "email", "role", "id"
+        );
 
-        List<UserAutocompleteDto> result = users.stream()
-                .map(user -> new UserAutocompleteDto(
-                        user.getId(),
-                        user.getUsername(),
-                        user.getRealName(),
-                        user.getEmail(),
-                        user.getRole()
-                ))
-                .collect(Collectors.toList());
+        Pageable pageable = PageableUtils.createSecurePageable(
+                page, size, sort, validSortProperties, "username"
+        );
 
-        return ResponseEntity.ok(result);
+        Page<UserAutocompleteDto> resultPage = userAutocompleteService.search(query, pageable);
+
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("query", query);
+        metadata.put("searchType", "trie-based");
+
+        PaginatedResponse<UserAutocompleteDto> response =
+                new PaginatedResponse<>(resultPage, resultPage.getContent(), metadata);
+
+        return ResponseEntity.ok(response);
     }
 }

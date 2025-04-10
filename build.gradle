@@ -78,6 +78,9 @@ dependencies {
     // Local Caching
     implementation 'com.github.ben-manes.caffeine:caffeine'
 
+    //For Trie
+    implementation 'org.apache.commons:commons-collections4:4.4'
+
 }
 
 test {
