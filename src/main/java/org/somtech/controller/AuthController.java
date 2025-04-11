@@ -24,7 +24,7 @@ import org.somtech.model.response.AuthResponse;
 import org.somtech.model.response.TotpSetupResponse;
 import org.somtech.repository.RegistrationConfigRepository;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.service.*;
+import org.somtech.service.*;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;

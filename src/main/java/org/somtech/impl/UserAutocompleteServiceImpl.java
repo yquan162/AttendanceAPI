@@ -5,7 +5,7 @@ import org.apache.commons.collections4.trie.PatriciaTrie;
 import org.somtech.dto.UserAutocompleteDto;
 import org.somtech.model.entity.User;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.service.UserAutocompleteService;
+import org.somtech.service.UserAutocompleteService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 @Service
 public class UserAutocompleteServiceImpl implements UserAutocompleteService {

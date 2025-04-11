@@ -11,7 +11,7 @@ import org.somtech.model.entity.User;
 import org.somtech.model.request.TokenValidationRequest;
 import org.somtech.model.response.TokenValidationResponse;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.service.JwtService;
+import org.somtech.service.JwtService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

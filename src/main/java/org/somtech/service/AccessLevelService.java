@@ -1,4 +1,4 @@
-package org.somtech.security.service;
+package org.somtech.service;
 
 import org.somtech.dto.UserAccessLevelDto;
 import org.somtech.model.entity.*;

@@ -103,6 +103,17 @@ public class SetupWizard {
             
             # Trie cache refresh period
             user.autocomplete.refresh.rate=3600000
+            
+            # Email Configuration
+            spring.mail.host=smtp.example.com
+            spring.mail.port=587
+            spring.mail.username=your-email@example.com
+            spring.mail.password=your-password
+            spring.mail.properties.mail.smtp.auth=true
+            spring.mail.properties.mail.smtp.starttls.enable=true
+                        
+            # Scheduler configuration
+            spring.task.scheduling.pool.size=5
             """;
 
     public static void runSetupIfNeeded() throws IOException {

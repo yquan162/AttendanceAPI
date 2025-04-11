@@ -30,6 +30,16 @@ dependencies {
     implementation "org.postgresql:postgresql:${postgresqlVersion}"
     implementation 'com.zaxxer:HikariCP'
 
+    // Email related dependencies
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+
+    // Scheduling support
+    implementation 'org.springframework.boot:spring-boot-starter-quartz'
+
+    // Jakarta mail API
+    implementation 'jakarta.mail:jakarta.mail-api'
+
     // Security & JWT
     implementation 'io.jsonwebtoken:jjwt:0.12.6'
 

@@ -2,7 +2,7 @@ package org.somtech.security.handlers;
 
 import org.aopalliance.intercept.MethodInvocation;
 import org.somtech.security.AccessLevelSecurityExpressionRoot;
-import org.somtech.security.service.AccessLevelService;
+import org.somtech.service.AccessLevelService;
 import org.springframework.security.access.expression.method.DefaultMethodSecurityExpressionHandler;
 import org.springframework.security.access.expression.method.MethodSecurityExpressionOperations;
 import org.springframework.security.authentication.AuthenticationTrustResolver;

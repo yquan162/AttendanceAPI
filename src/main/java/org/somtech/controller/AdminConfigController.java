@@ -13,7 +13,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.somtech.repository.RegistrationConfigRepository;
 import org.somtech.security.RequiresAccessLevel;
-import org.somtech.security.service.CacheService;
+import org.somtech.service.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.ResponseEntity;

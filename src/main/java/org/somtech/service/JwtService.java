@@ -1,4 +1,4 @@
-package org.somtech.security.service;
+package org.somtech.service;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
