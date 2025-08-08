@@ -17,7 +17,7 @@ import org.somtech.model.response.AttendanceResponse;
 import org.somtech.repository.AttendanceRepository;
 import org.somtech.repository.MeetingRepository;
 import org.somtech.repository.UserRepository;
-import org.somtech.security.service.CacheService;
+import org.somtech.service.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.dao.DataIntegrityViolationException;

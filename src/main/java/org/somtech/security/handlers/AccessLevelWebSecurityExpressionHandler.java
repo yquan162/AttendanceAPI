@@ -1,7 +1,7 @@
 package org.somtech.security.handlers;
 
 import jakarta.servlet.http.HttpServletRequest;
-import org.somtech.security.service.AccessLevelService;
+import org.somtech.service.AccessLevelService;
 import org.springframework.security.access.expression.SecurityExpressionRoot;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.web.FilterInvocation;

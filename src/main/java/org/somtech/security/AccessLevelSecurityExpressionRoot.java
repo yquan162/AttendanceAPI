@@ -1,6 +1,6 @@
 package org.somtech.security;
 
-import org.somtech.security.service.AccessLevelService;
+import org.somtech.service.AccessLevelService;
 import org.springframework.security.access.expression.SecurityExpressionRoot;
 import org.springframework.security.access.expression.method.MethodSecurityExpressionOperations;
 import org.springframework.security.core.Authentication;

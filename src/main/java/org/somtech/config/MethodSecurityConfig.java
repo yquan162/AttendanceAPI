@@ -1,7 +1,7 @@
 package org.somtech.config;
 
 import org.somtech.security.handlers.AccessLevelMethodSecurityExpressionHandler;
-import org.somtech.security.service.AccessLevelService;
+import org.somtech.service.AccessLevelService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

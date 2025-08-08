@@ -26,7 +26,7 @@ import org.somtech.model.response.MeetingResponse;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
-import org.somtech.security.service.CacheService;
+import org.somtech.service.CacheService;
 import org.somtech.util.QrCodeGenerator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;

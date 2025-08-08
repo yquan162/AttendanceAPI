@@ -1,4 +1,4 @@
-package org.somtech.security.service;
+package org.somtech.service;
 
 import com.google.common.util.concurrent.RateLimiter;
 import org.somtech.model.entity.User;

@@ -1,4 +1,4 @@
-package org.somtech.security.service;
+package org.somtech.service;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;

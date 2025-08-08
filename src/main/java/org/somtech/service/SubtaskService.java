@@ -1,4 +1,4 @@
-package org.somtech.security.service;
+package org.somtech.service;
 
 import jakarta.transaction.Transactional;
 import org.somtech.model.entity.Subtask;

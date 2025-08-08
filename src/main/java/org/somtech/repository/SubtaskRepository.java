@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -72,4 +73,10 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
     @Query("SELECT sa.assignee.id FROM SubtaskAssignee sa WHERE sa.subtask.id = :subtaskId")
     @EntityGraph(value = "Subtask.assignees", type = EntityGraph.EntityGraphType.FETCH)
     List<Long> findAssigneeIdsBySubtaskId(@Param("subtaskId") Long subtaskId);
+
+    @Query("SELECT s FROM Subtask s " +
+            "WHERE s.dueDate > :now AND s.dueDate <= :maxTime " +
+            "ORDER BY s.dueDate ASC")
+    List<Subtask> findTasksDueBetween(@Param("now") LocalDateTime now,
+                                      @Param("maxTime") LocalDateTime maxTime);
 }
