@@ -32,7 +32,7 @@ public class SubtaskReminder {
     private LocalDateTime sentAt;
 
     public enum ReminderType {
-        ONE_DAY, SIX_HOURS, ONE_HOUR
+        TWO_DAY, ONE_DAY, SIX_HOURS, ONE_HOUR, DUE, OVERDUE
     }
 
     public SubtaskReminder(Subtask subtask, User user, ReminderType reminderType) {

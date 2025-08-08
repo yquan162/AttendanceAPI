@@ -124,25 +124,41 @@ public class EmailService {
             LOGGER.log(Level.INFO, "Target users: " + targetUsers.stream().map(User::getUsername).toList());
             LOGGER.log(Level.INFO, "Collected recipient emails: " + recipientEmails);
             LOGGER.log(Level.INFO, "Number of recipients: " + recipientEmails.size());
+            LOGGER.log(Level.INFO, "Time left: " + timeLeft);
 
             if (recipientEmails.isEmpty()) {
                 LOGGER.log(Level.INFO, "No valid recipient emails for target users in task: " + subtask.getId());
                 return false;
             }
 
+            boolean isOverdue = timeLeft.startsWith("-");
+
             // Send individual personalized emails to each user
             for (User user : targetUsers) {
                 if (user.getEmail() != null && !user.getEmail().isEmpty()) {
-                    String emailContent = createEmailContent(subtask, timeLeft, user.getEmail());
+                    String emailContent;
+
+                    if (isOverdue) {
+                        String overdueTime = timeLeft.substring(1);
+                        emailContent = createOverdueEmailContent(subtask, overdueTime, user.getEmail());
+                        LOGGER.log(Level.INFO, "Creating overdue email for task: " + subtask.getId() + " overdue by: " + overdueTime);
+                    } else {
+                        emailContent = createEmailContent(subtask, timeLeft, user.getEmail());
+                        LOGGER.log(Level.INFO, "Creating reminder email for task: " + subtask.getId() + " due in: " + timeLeft);
+                    }
+
                     Set<String> singleRecipient = Set.of(user.getEmail());
                     Message message = createEmailMessage(singleRecipient, subtask, timeLeft, emailContent);
 
                     this.gmailService.users().messages().send("me", message).execute();
-                    LOGGER.log(Level.INFO, "Sent personalized reminder email for task: " + subtask.getId() + " to: " + user.getEmail());
+
+                    String emailType = isOverdue ? "overdue" : "reminder";
+                    LOGGER.log(Level.INFO, "Sent " + emailType + " email for task: " + subtask.getId() + " to: " + user.getEmail());
                 }
             }
 
-            LOGGER.log(Level.INFO, "Completed sending reminder emails for task: " + subtask.getId() + " to users: " +
+            String emailType = isOverdue ? "overdue" : "reminder";
+            LOGGER.log(Level.INFO, "Completed sending " + emailType + " emails for task: " + subtask.getId() + " to users: " +
                     targetUsers.stream().map(User::getUsername).toList());
 
             return true;
@@ -176,17 +192,34 @@ public class EmailService {
         Context context = new Context();
         context.setVariable("task", subtask);
         context.setVariable("timeLeft", timeLeft);
-        context.setVariable("userEmail", userEmail); // Add this line
+        context.setVariable("userEmail", userEmail);
         return templateEngine.process("email/task-reminder", context);
+    }
+
+    private String createOverdueEmailContent(Subtask subtask, String timeLeft, String userEmail) {
+        String timeFormatted = timeLeft.replace("-", "");
+        Context context = new Context();
+        context.setVariable("task", subtask);
+        context.setVariable("timeLeft", timeFormatted);
+        context.setVariable("userEmail", userEmail);
+        context.setVariable("timeOverdue", timeFormatted);
+        return templateEngine.process("email/overdue-task-reminder", context);
     }
 
     private Message createEmailMessage(Set<String> recipients, Subtask subtask,
                                        String timeLeft, String emailContent) {
         try {
             Message message = new Message();
-            message.setRaw(com.google.api.client.util.Base64.encodeBase64URLSafeString(
-                    createMimeMessage(recipients, subtask, timeLeft, emailContent)
-                            .getBytes("utf-8")));
+            if (timeLeft.charAt(0) == '-') {
+                message.setRaw(com.google.api.client.util.Base64.encodeBase64URLSafeString(
+                        createOverdueMimeMessage(recipients, subtask, timeLeft, emailContent)
+                                .getBytes("utf-8")));
+            }
+            else{
+                message.setRaw(com.google.api.client.util.Base64.encodeBase64URLSafeString(
+                        createMimeMessage(recipients, subtask, timeLeft, emailContent)
+                                .getBytes("utf-8")));
+            }
             return message;
         } catch (Exception e) {
             throw new RuntimeException("Failed to create email message", e);
@@ -198,6 +231,22 @@ public class EmailService {
         String mimeMessage = "From: Task Management System <no-reply@tasksystem.com>\r\n" +
                 "To: " + String.join(",", recipients) + "\r\n" +
                 "Subject: Reminder: Task due in " + timeLeft + " - " + subtask.getTitle() + "\r\n" +
+                "Content-Type: text/html; charset=utf-8\r\n\r\n" +
+                emailContent;
+
+        LOGGER.log(Level.INFO, "=== MIME MESSAGE DEBUG ===");
+        LOGGER.log(Level.INFO, "Recipients set: " + recipients);
+        LOGGER.log(Level.INFO, "MIME To field: " + String.join(",", recipients));
+        LOGGER.log(Level.INFO, "Full MIME message: " + mimeMessage);
+
+        return mimeMessage;
+    }
+
+    private String createOverdueMimeMessage(Set<String> recipients, Subtask subtask,
+                                     String timeLeft, String emailContent) {
+        String mimeMessage = "From: Task Management System <no-reply@tasksystem.com>\r\n" +
+                "To: " + String.join(",", recipients) + "\r\n" +
+                "Subject: Overdue: Task was due " + timeLeft.replace("-", "") + " ago" + " - " + subtask.getTitle() + "\r\n" +
                 "Content-Type: text/html; charset=utf-8\r\n\r\n" +
                 emailContent;
 

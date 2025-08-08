@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Overdue Task Alert</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #1a1a1a;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #2d3748;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+            border: 2px solid #e53e3e;
+        }
+        .header {
+            background: linear-gradient(135deg, #c53030 0%, #9b2c2c 100%);
+            color: white;
+            padding: 30px 25px;
+            text-align: center;
+            position: relative;
+        }
+        .header::after {
+            content: "!";
+            position: absolute;
+            top: 10px;
+            right: 20px;
+            font-size: 24px;
+            font-weight: bold;
+            background: #fff;
+            color: #c53030;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .header h2 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 600;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+        }
+        .content {
+            padding: 30px 25px;
+            color: white;
+        }
+        .greeting {
+            font-size: 16px;
+            margin-bottom: 20px;
+            color: #e2e8f0;
+        }
+        .task-info {
+            background: linear-gradient(135deg, #1a365d 0%, #2c5282 100%);
+            color: white;
+            padding: 25px;
+            margin: 25px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            border: 1px solid #4a5568;
+        }
+        .task-info p {
+            margin: 10px 0;
+            font-size: 14px;
+            color: white;
+        }
+        .task-info strong {
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        .overdue-highlight {
+            background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-weight: bold;
+            display: inline-block;
+            box-shadow: 0 2px 8px rgba(229, 62, 62, 0.3);
+            animation: urgent-glow 3s infinite;
+        }
+        @keyframes urgent-glow {
+            0%, 100% { box-shadow: 0 2px 8px rgba(229, 62, 62, 0.3); }
+            50% { box-shadow: 0 4px 15px rgba(229, 62, 62, 0.6); }
+        }
+        .date-display {
+            background-color: #2a4365;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            border-left: 4px solid #e53e3e;
+        }
+        .date-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+            padding: 5px 0;
+        }
+        .date-label {
+            font-weight: bold;
+            color: #e2e8f0;
+            min-width: 50px;
+        }
+        .date-value {
+            color: #cbd5e0;
+            text-align: right;
+            flex: 1;
+            margin-left: 15px;
+        }
+        .local-time-note {
+            background-color: #4a5568;
+            color: #e2e8f0;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-size: 13px;
+            border-left: 3px solid #e53e3e;
+        }
+        .cta-button {
+            display: inline-block;
+            background: linear-gradient(135deg, #e53e3e 0%, #c53030 100%);
+            color: white !important;
+            padding: 18px 35px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 20px 0;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(229, 62, 62, 0.4);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-size: 14px;
+        }
+        .cta-button:hover {
+            transform: translateY(-3px);
+            text-decoration: none;
+            color: white !important;
+            box-shadow: 0 8px 25px rgba(229, 62, 62, 0.6);
+        }
+        .footer {
+            background-color: #1a202c;
+            padding: 20px 25px;
+            font-size: 12px;
+            color: #a0aec0;
+            border-top: 1px solid #4a5568;
+            text-align: center;
+        }
+        .signature {
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #4a5568;
+            font-style: italic;
+            color: #cbd5e0;
+        }
+        .critical-alert {
+            border-left: 6px solid #e53e3e;
+            padding: 20px;
+            margin: 20px 0;
+            background: linear-gradient(135deg, #742a2a 0%, #9b2c2c 100%);
+            border-radius: 0 8px 8px 0;
+            border: 2px solid #e53e3e;
+            border-left: 6px solid #e53e3e;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+        .critical-alert::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #e53e3e, #ff6b6b, #e53e3e);
+            animation: warning-stripe 2s linear infinite;
+        }
+        @keyframes warning-stripe {
+            0% { background-position: 0% 0%; }
+            100% { background-position: 100% 0%; }
+        }
+        .critical-alert h3 {
+            margin-top: 0;
+            color: #fed7d7;
+            font-size: 18px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .footer a {
+            color: #ffd700 !important;
+            text-decoration: none;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
+        }
+        .footer a:hover {
+            color: #ffed4e !important;
+            text-decoration: underline;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+        }
+        .overdue-stats {
+            background-color: #2a4365;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #e53e3e;
+            text-align: center;
+        }
+        .overdue-time {
+            font-size: 20px;
+            font-weight: bold;
+            color: #feb2b2;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h2>OVERDUE TASK ALERT</h2>
+    </div>
+    <div class="content">
+        <div class="greeting">
+            <p>Hello, <strong th:text="${userEmail}">user@example.com</strong></p>
+        </div>
+
+        <div class="critical-alert">
+            <h3>URGENT ACTION REQUIRED</h3>
+            <p>The following task is now <span class="overdue-highlight" th:text="${timeOverdue}">2 hours</span> overdue and requires immediate attention:</p>
+        </div>
+
+        <div class="overdue-stats">
+            <div style="color: #fed7d7; font-size: 14px; margin-bottom: 5px;">TIME OVERDUE</div>
+            <div class="overdue-time" th:text="${timeOverdue}">2 hours 15 minutes</div>
+        </div>
+
+        <div class="task-info">
+            <p><strong>Title:</strong> <span th:text="${task.title}">Complete Project Documentation</span></p>
+            <p><strong>Description:</strong> <span th:text="${task.description}">Finalize all project documentation and submit for review</span></p>
+
+            <p><strong>Original Due Date & Time:</strong></p>
+            <div class="date-display">
+                <div class="date-row">
+                    <span class="date-label">UTC:</span>
+                    <span class="date-value" th:text="${#temporals.format(task.dueDate, 'dd/MM/yyyy HH:mm')} + ' UTC'">${#temporals.format(task.dueDate, 'dd/MM/yyyy HH:mm')} UTC</span>
+                </div>
+                <div class="date-row">
+                    <span class="date-label">CST:</span>
+                    <span class="date-value" th:text="${#temporals.format(task.dueDate.atZone(T(java.time.ZoneId).of('UTC')).withZoneSameInstant(T(java.time.ZoneId).of('US/Central')), 'dd/MM/yyyy HH:mm')} + ' CST'">${#temporals.format(task.dueDate.atZone(T(java.time.ZoneId).of('UTC')).withZoneSameInstant(T(java.time.ZoneId).of('US/Central')), 'dd/MM/yyyy HH:mm')} CST</span>
+                </div>
+                <div class="date-row">
+                    <span class="date-label">EST:</span>
+                    <span class="date-value" th:text="${#temporals.format(task.dueDate.atZone(T(java.time.ZoneId).of('UTC')).withZoneSameInstant(T(java.time.ZoneId).of('US/Eastern')), 'dd/MM/yyyy HH:mm')} + ' EST'">${#temporals.format(task.dueDate.atZone(T(java.time.ZoneId).of('UTC')).withZoneSameInstant(T(java.time.ZoneId).of('US/Eastern')), 'dd/MM/yyyy HH:mm')} EST</span>
+                </div>
+                <div class="date-row">
+                    <span class="date-label">PST:</span>
+                    <span class="date-value" th:text="${#temporals.format(task.dueDate.atZone(T(java.time.ZoneId).of('UTC')).withZoneSameInstant(T(java.time.ZoneId).of('US/Pacific')), 'dd/MM/yyyy HH:mm')} + ' PST'">${#temporals.format(task.dueDate.atZone(T(java.time.ZoneId).of('UTC')).withZoneSameInstant(T(java.time.ZoneId).of('US/Pacific')), 'dd/MM/yyyy HH:mm')} PST</span>
+                </div>
+
+                <div class="local-time-note">
+                    <strong>Task Was Due</strong><br>
+                    <em>This task has passed its deadline. Please complete it as soon as possible to minimize project impact.</em>
+                </div>
+            </div>
+
+            <p><strong>Subteam:</strong> <span th:text="${task.subteam.name}">Development Team</span></p>
+        </div>
+
+        <div class="critical-alert">
+            <h3>IMMEDIATE ACTION NEEDED</h3>
+            <p><strong>Please complete this overdue task immediately</strong> or contact your team lead if there are any blockers preventing completion.</p>
+            <p>Overdue tasks can impact project timelines and team deliverables. Your prompt attention to this matter is essential.</p>
+        </div>
+
+        <div style="text-align: center;">
+            <a href="https://somtech.mx" class="cta-button">
+                COMPLETE TASK NOW
+            </a>
+        </div>
+
+        <div class="signature">
+            <p>Urgent regards,<br>
+                <strong>The SOMTECH Task Management System</strong><br>
+                <em>Automated Overdue Task Alert</em></p>
+        </div>
+    </div>
+    <div class="footer">
+        <p>This is an automated urgent notification. Please do not reply to this email.</p>
+        <p>Visit <a href="https://somtech.mx">somtech.mx</a> immediately to complete your overdue tasks.</p>
+        <p><strong>Note:</strong> Continued overdue tasks may require escalation to project management.</p>
+    </div>
+</div>
+</body>
+</html>
