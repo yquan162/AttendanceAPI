@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "subtask_reminder")
@@ -19,6 +20,10 @@ public class SubtaskReminder {
     @JoinColumn(name = "subtask_id", nullable = false)
     private Subtask subtask;
 
+    @ManyToOne
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "reminder_type", nullable = false)
     private ReminderType reminderType;
@@ -30,9 +35,10 @@ public class SubtaskReminder {
         ONE_DAY, SIX_HOURS, ONE_HOUR
     }
 
-    public SubtaskReminder(Subtask subtask, ReminderType reminderType) {
+    public SubtaskReminder(Subtask subtask, User user, ReminderType reminderType) {
         this.subtask = subtask;
+        this.user = user;
         this.reminderType = reminderType;
-        this.sentAt = LocalDateTime.now();
+        this.sentAt = LocalDateTime.now(ZoneOffset.UTC);
     }
 }

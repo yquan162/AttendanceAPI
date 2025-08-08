@@ -16,10 +16,7 @@ import org.somtech.model.request.SubtaskRequest;
 import org.somtech.model.request.UpdateSubtaskStatusRequest;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.model.response.SubtaskResponse;
-import org.somtech.repository.SubtaskAssigneeRepository;
-import org.somtech.repository.SubtaskRepository;
-import org.somtech.repository.SubteamRepository;
-import org.somtech.repository.UserRepository;
+import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
 import org.somtech.service.SubtaskService;
 import org.somtech.service.CacheService;
@@ -32,6 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
@@ -47,6 +45,7 @@ public class SubtaskController {
     private final SubteamRepository subteamRepository;
     private final UserRepository userRepository;
     private final SubtaskAssigneeRepository subtaskAssigneeRepository;
+    private final SubtaskReminderRepository subtaskReminderRepository;
     private final SubtaskService subtaskService;
     private final CacheService cacheService;
 
@@ -56,12 +55,14 @@ public class SubtaskController {
             SubteamRepository subteamRepository,
             UserRepository userRepository,
             SubtaskAssigneeRepository subtaskAssigneeRepository,
+            SubtaskReminderRepository subtaskReminderRepository,
             SubtaskService subtaskService,
             CacheService cacheService) {
         this.subtaskRepository = subtaskRepository;
         this.subteamRepository = subteamRepository;
         this.userRepository = userRepository;
         this.subtaskAssigneeRepository = subtaskAssigneeRepository;
+        this.subtaskReminderRepository = subtaskReminderRepository;
         this.subtaskService = subtaskService;
         this.cacheService = cacheService;
     }
@@ -197,25 +198,24 @@ public class SubtaskController {
     @Operation(summary = "Delete subtask")
     @RequiresAccessLevel(3)
     @SecurityRequirement(name = "Bearer Authentication")
+    @Transactional
     public ResponseEntity<Void> deleteSubtask(@PathVariable Long taskId) {
         if (!subtaskRepository.existsById(taskId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found");
         }
 
-        // ADDED: Find the subtask to get assignees before deleting
         Subtask subtask = subtaskRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found"));
 
-        // ADDED: Get assignee IDs before deleting
         List<Long> assigneeIds = subtaskRepository.findAssigneeIdsBySubtaskId(taskId);
+
+        subtaskReminderRepository.deleteBySubtaskId(taskId);
 
         subtaskRepository.deleteById(taskId);
 
-        // Clear caches
         cacheService.clearCache("subteamTasks");
         cacheService.clearCache("userTasks");
 
-        // ADDED: Clear user profile caches for all assignees
         for (Long assigneeId : assigneeIds) {
             cacheService.evictCacheEntry("userProfile", assigneeId.toString());
         }
@@ -295,6 +295,7 @@ public class SubtaskController {
     @Operation(summary = "Remove assignee from subtask")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(3)
+    @Transactional
     public ResponseEntity<Void> removeAssignee(
             @PathVariable Long taskId,
             @PathVariable Long userId) {
@@ -306,7 +307,8 @@ public class SubtaskController {
         if (subtaskAssigneeRepository.existsById(id)) {
             subtaskAssigneeRepository.deleteById(id);
 
-            // Clear caches - UPDATED
+            subtaskReminderRepository.deleteBySubtaskIdAndUserId(taskId, userId);
+
             cacheService.clearCache("subteamTasks");
             cacheService.clearCache("userTasks");
             cacheService.evictCacheEntry("userProfile", userId.toString());
