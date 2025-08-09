@@ -1,6 +1,7 @@
 package org.somtech.repository;
 
 import org.somtech.model.entity.Subtask;
+import org.somtech.model.entity.SubtaskReminder;
 import org.somtech.model.enumerated.SubtaskStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -79,4 +80,8 @@ public interface SubtaskRepository extends JpaRepository<Subtask, Long> {
             "ORDER BY s.dueDate ASC")
     List<Subtask> findTasksDueBetween(@Param("now") LocalDateTime now,
                                       @Param("maxTime") LocalDateTime maxTime);
+
+    @Query("SELECT s FROM Subtask s WHERE s.status = 'DONE' AND NOT EXISTS " +
+            "(SELECT sr FROM SubtaskReminder sr WHERE sr.subtask.id = s.id AND sr.reminderType = 'COMPLETE')")
+    List<Subtask> findCompletedTasksWithoutCompletionEmails();
 }

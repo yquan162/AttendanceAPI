@@ -93,6 +93,36 @@ public class ReminderScheduler {
             }
         }
     }
+
+    @Scheduled(cron = "0/5 * * * * ?")
+    @Transactional
+    public void checkAndSendCompletionEmails() {
+        LOGGER.log(Level.INFO, "Running scheduled task completion email check");
+
+        // Find completed tasks that haven't had completion emails sent
+        List<Subtask> completedTasksWithoutEmails = subtaskRepository.findCompletedTasksWithoutCompletionEmails();
+
+        for (Subtask task : completedTasksWithoutEmails) {
+            if (task.getStatus() == SubtaskStatus.DONE) {
+                LOGGER.log(Level.INFO, "Sending completion email for task: " + task.getId());
+
+                // Get the user who completed the task (using task creator as fallback since we don't track who completed it)
+                User completedBy = task.getCreatedBy(); // You may want to add a completedBy field to Subtask later
+                LocalDateTime completedAt = LocalDateTime.now(ZoneOffset.UTC); // Using current time as fallback
+
+                boolean emailSent = emailService.sendTaskCompletionEmail(task, completedBy, completedAt);
+
+                if (emailSent) {
+                    // Save completion reminder record to avoid sending duplicates
+                    reminderRepository.save(new SubtaskReminder(task, completedBy,
+                            SubtaskReminder.ReminderType.COMPLETE));
+                    LOGGER.log(Level.INFO, "Saved completion reminder record for task: " + task.getId());
+                } else {
+                    LOGGER.log(Level.WARNING, "Failed to send completion email for task: " + task.getId());
+                }
+            }
+        }
+    }
     private String formatTimeLeft(long totalMinutes) {
         if (totalMinutes == 0) {
             return "due now";
@@ -161,6 +191,4 @@ public class ReminderScheduler {
             LOGGER.log(Level.INFO, "No new assignees need " + reminderType + " reminder for task: " + task.getId());
         }
     }
-
-
 }

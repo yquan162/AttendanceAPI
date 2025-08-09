@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Task Completed</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #1a1a1a;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #2d3748;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+            color: white;
+            padding: 30px 25px;
+            text-align: center;
+        }
+        .header h2 {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 300;
+            color: white;
+        }
+        .header .checkmark {
+            font-size: 18px;
+            margin-bottom: 10px;
+            display: block;
+            font-weight: bold;
+            letter-spacing: 2px;
+        }
+        .content {
+            padding: 30px 25px;
+            color: white;
+        }
+        .greeting {
+            font-size: 16px;
+            margin-bottom: 20px;
+            color: #e2e8f0;
+        }
+        .task-info {
+            background: linear-gradient(135deg, #1a365d 0%, #2c5282 100%);
+            color: white;
+            padding: 25px;
+            margin: 25px 0;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            border: 1px solid #4a5568;
+        }
+        .task-info p {
+            margin: 10px 0;
+            font-size: 14px;
+            color: white;
+        }
+        .task-info strong {
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        .completion-highlight {
+            background-color: #38a169;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+            border-left: 4px solid #68d391;
+        }
+        .completion-highlight .status {
+            background-color: #68d391;
+            color: #1a202c;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 5px;
+        }
+        .completion-details {
+            background-color: #2a4365;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #68d391;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+            padding: 5px 0;
+        }
+        .detail-label {
+            font-weight: bold;
+            color: #e2e8f0;
+            min-width: 120px;
+        }
+        .detail-value {
+            color: #cbd5e0;
+            text-align: right;
+            flex: 1;
+            margin-left: 15px;
+        }
+        .completed-by {
+            background-color: #4a5568;
+            color: #e2e8f0;
+            padding: 12px;
+            border-radius: 6px;
+            margin-top: 15px;
+            border-left: 3px solid #68d391;
+        }
+        .completed-by strong {
+            color: #68d391;
+        }
+        .due-status {
+            background-color: #2d3748;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            text-align: center;
+        }
+        .due-status.on-time {
+            border-left: 4px solid #68d391;
+            background-color: #1a365d;
+        }
+        .due-status.early {
+            border-left: 4px solid #4299e1;
+            background-color: #1a365d;
+        }
+        .due-status.late {
+            border-left: 4px solid #f56565;
+            background-color: #742a2a;
+        }
+        .status-icon {
+            font-size: 14px;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+        .cta-button {
+            display: inline-block;
+            background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+            color: white !important;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 25px;
+            font-weight: bold;
+            margin: 20px 0;
+            transition: transform 0.2s ease;
+            box-shadow: 0 4px 15px rgba(56, 161, 105, 0.3);
+        }
+        .cta-button:hover {
+            transform: translateY(-2px);
+            text-decoration: none;
+            color: white !important;
+            box-shadow: 0 6px 20px rgba(56, 161, 105, 0.4);
+        }
+        .footer {
+            background-color: #1a202c;
+            padding: 20px 25px;
+            font-size: 12px;
+            color: #a0aec0;
+            border-top: 1px solid #4a5568;
+            text-align: center;
+        }
+        .signature {
+            margin-top: 25px;
+            padding-top: 20px;
+            border-top: 1px solid #4a5568;
+            font-style: italic;
+            color: #cbd5e0;
+        }
+        .footer a {
+            color: #ffd700 !important;
+            text-decoration: none;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.7);
+        }
+        .footer a:hover {
+            color: #ffed4e !important;
+            text-decoration: underline;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.9);
+        }
+        .assignees-list {
+            background-color: #4a5568;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            border-left: 4px solid #68d391;
+        }
+        .assignees-list h4 {
+            margin: 0 0 10px 0;
+            color: #68d391;
+            font-size: 14px;
+        }
+        .assignee-item {
+            background-color: #2d3748;
+            padding: 8px 12px;
+            margin: 5px 0;
+            border-radius: 5px;
+            display: inline-block;
+            margin-right: 10px;
+            color: #e2e8f0;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <span class="checkmark">COMPLETED</span>
+        <h2>Task Completed</h2>
+    </div>
+    <div class="content">
+        <div class="greeting">
+            <p>Hello, <strong th:text="${userEmail}">user@example.com</strong></p>
+        </div>
+
+        <div class="completion-highlight">
+            <p><strong>Great news!</strong> The following task has been marked as completed:</p>
+            <div class="status">COMPLETED</div>
+        </div>
+
+        <div class="task-info">
+            <p><strong>Title:</strong> <span th:text="${task.title}">Complete Project Documentation</span></p>
+            <p><strong>Description:</strong> <span th:text="${task.description}">Finalize all project documentation and submit for review</span></p>
+            <p><strong>Subteam:</strong> <span th:text="${task.subteam.name}">Development Team</span></p>
+        </div>
+
+        <div class="completion-details">
+            <h4 style="margin: 0 0 15px 0; color: #68d391;">Completion Details</h4>
+            <div class="detail-row">
+                <span class="detail-label">Completed At:</span>
+                <span class="detail-value" th:text="${#temporals.format(completedAt, 'dd/MM/yyyy HH:mm')} + ' UTC'">${#temporals.format(completedAt, 'dd/MM/yyyy HH:mm')} UTC</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Original Due Date:</span>
+                <span class="detail-value" th:text="${#temporals.format(task.dueDate, 'dd/MM/yyyy HH:mm')} + ' UTC'">${#temporals.format(task.dueDate, 'dd/MM/yyyy HH:mm')} UTC</span>
+            </div>
+
+            <div class="completed-by">
+                <strong>Completed by:</strong> <span th:text="${completedBy.username}">${completedBy.username}</span>
+                (<span th:text="${completedBy.email}">${completedBy.email}</span>)
+            </div>
+        </div>
+
+        <!-- Due Status Section -->
+        <div class="due-status" th:classappend="${completedEarly} ? 'early' : (${completedLate} ? 'late' : 'on-time')">
+            <div th:if="${completedEarly}">
+                <span class="status-icon">EARLY</span>
+                <strong>Completed Early!</strong><br>
+                <span th:text="'Task was completed ' + ${timeAhead} + ' ahead of schedule.'">${'Task was completed ' + timeAhead + ' ahead of schedule.'}</span>
+            </div>
+            <div th:if="${completedLate}">
+                <span class="status-icon">LATE</span>
+                <strong>Completed Late</strong><br>
+                <span th:text="'Task was completed ' + ${timeLate} + ' after the due date.'">${'Task was completed ' + timeLate + ' after the due date.'}</span>
+            </div>
+            <div th:if="${!completedEarly and !completedLate}">
+                <span class="status-icon">ON TIME</span>
+                <strong>Completed On Time!</strong><br>
+                Task was completed within the expected timeframe.
+            </div>
+        </div>
+
+        <!-- Assignees Information -->
+        <div class="assignees-list" th:if="${task.assignees != null and !task.assignees.empty}">
+            <h4>Task Assignees:</h4>
+            <div th:each="assignee : ${task.assignees}">
+                <span class="assignee-item" th:text="${assignee.username}">${assignee.username}</span>
+            </div>
+        </div>
+
+        <p>Thank you for your hard work in completing this task. Your contribution helps keep our projects moving forward successfully.</p>
+
+        <div style="text-align: center;">
+            <a href="https://somtech.mx" class="cta-button">
+                View Your Dashboard
+            </a>
+        </div>
+
+        <div class="signature">
+            <p>Best regards,<br>
+                <strong>The SOMTECH Task Management System</strong></p>
+        </div>
+    </div>
+    <div class="footer">
+        <p>This is an automated message. Please do not reply to this email.</p>
+        <p>Visit <a href="https://somtech.mx">somtech.mx</a> to manage your tasks and deadlines.</p>
+    </div>
+</div>
+</body>
+</html>

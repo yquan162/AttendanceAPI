@@ -7,10 +7,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.somtech.model.entity.Subtask;
-import org.somtech.model.entity.SubtaskAssigneeId;
-import org.somtech.model.entity.Subteam;
-import org.somtech.model.entity.User;
+import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.SubtaskStatus;
 import org.somtech.model.request.SubtaskRequest;
 import org.somtech.model.request.UpdateSubtaskStatusRequest;
@@ -18,6 +15,7 @@ import org.somtech.model.response.PaginatedResponse;
 import org.somtech.model.response.SubtaskResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
+import org.somtech.service.EmailService;
 import org.somtech.service.SubtaskService;
 import org.somtech.service.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,11 +33,14 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 @RestController
 @Tag(name = "Subtask", description = "Subtask management operations")
 @RequiresAccessLevel({0, 1, 2})
 public class SubtaskController {
+    private static final Logger LOGGER = Logger.getLogger(SubtaskController.class.getName());
 
     private final SubtaskRepository subtaskRepository;
     private final SubteamRepository subteamRepository;
@@ -163,6 +164,7 @@ public class SubtaskController {
         return ResponseEntity.ok(new SubtaskResponse(subtask));
     }
 
+
     @PatchMapping("/api/tasks/{taskId}/status")
     @Operation(summary = "Update subtask status")
     @RequiresAccessLevel(3)
@@ -178,7 +180,28 @@ public class SubtaskController {
         Subtask subtask = subtaskRepository.findById(taskId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found"));
 
-        subtask.setStatus(request.status());
+        // Store the old status to check for status changes
+        SubtaskStatus oldStatus = subtask.getStatus();
+        SubtaskStatus newStatus = request.status();
+
+        // Handle completion email cleanup if changing from DONE to any other status
+        if (oldStatus == SubtaskStatus.DONE && newStatus != SubtaskStatus.DONE) {
+            LOGGER.log(Level.INFO, "Task status changed from DONE to " + newStatus +
+                    " for task: " + taskId + ". Removing completion email records.");
+
+            // Remove any completion email records for this task
+            int deletedRecords = subtaskReminderRepository.deleteBySubtaskIdAndReminderType(
+                    taskId, SubtaskReminder.ReminderType.COMPLETE);
+
+            LOGGER.log(Level.INFO, "Deleted " + deletedRecords +
+                    " completion email records for task: " + taskId);
+        }
+
+        subtask.setStatus(newStatus);
+
+        // Update the updatedAt timestamp if you have this field
+        // subtask.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
+
         Subtask updated = subtaskRepository.save(subtask);
 
         // Clear caches

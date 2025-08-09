@@ -2,6 +2,7 @@ package org.somtech.repository;
 
 import org.somtech.model.entity.SubtaskReminder;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,4 +30,14 @@ public interface SubtaskReminderRepository extends JpaRepository<SubtaskReminder
 
     @Transactional
     void deleteBySubtaskIdAndUserId(Long subtaskId, Long userId);
+
+    @Query("SELECT COUNT(sr) > 0 FROM SubtaskReminder sr WHERE sr.subtask.id = :subtaskId AND sr.reminderType = :reminderType")
+    boolean existsBySubtaskAndReminderType(@Param("subtaskId") Long subtaskId,
+                                           @Param("reminderType") SubtaskReminder.ReminderType reminderType);
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM SubtaskReminder sr WHERE sr.subtask.id = :subtaskId AND sr.reminderType = :reminderType")
+    int deleteBySubtaskIdAndReminderType(@Param("subtaskId") Long subtaskId,
+                                         @Param("reminderType") SubtaskReminder.ReminderType reminderType);
 }

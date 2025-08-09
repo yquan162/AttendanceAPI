@@ -27,6 +27,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.security.GeneralSecurityException;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
@@ -169,6 +171,88 @@ public class EmailService {
         }
     }
 
+    public boolean sendTaskCompletionEmail(Subtask subtask, User completedBy, LocalDateTime completedAt) {
+        try {
+            Set<String> recipientEmails = collectCompletionRecipientEmails(subtask, completedBy);
+
+            LOGGER.log(Level.INFO, "=== COMPLETION EMAIL DEBUG ===");
+            LOGGER.log(Level.INFO, "Task ID: " + subtask.getId());
+            LOGGER.log(Level.INFO, "Task Title: " + subtask.getTitle());
+            LOGGER.log(Level.INFO, "Completed by: " + completedBy.getUsername());
+            LOGGER.log(Level.INFO, "Collected recipient emails: " + recipientEmails);
+            LOGGER.log(Level.INFO, "Number of recipients: " + recipientEmails.size());
+
+            if (recipientEmails.isEmpty()) {
+                LOGGER.log(Level.INFO, "No valid recipient emails for task completion: " + subtask.getId());
+                return false;
+            }
+
+            // Calculate completion timing
+            CompletionTiming timing = calculateCompletionTiming(subtask.getDueDate(), completedAt);
+
+            // Send individual personalized emails to each recipient
+            for (String email : recipientEmails) {
+                String emailContent = createCompletionEmailContent(subtask, completedBy, completedAt, timing, email);
+                Message message = createCompletionEmailMessage(Set.of(email), subtask, emailContent);
+
+                this.gmailService.users().messages().send("me", message).execute();
+                LOGGER.log(Level.INFO, "Sent completion email for task: " + subtask.getId() + " to: " + email);
+            }
+
+            LOGGER.log(Level.INFO, "Completed sending completion emails for task: " + subtask.getId());
+            return true;
+
+        } catch (Exception e) {
+            LOGGER.log(Level.SEVERE, "Failed to send completion email for task: " + subtask.getId(), e);
+            return false;
+        }
+    }
+
+    private CompletionTiming calculateCompletionTiming(LocalDateTime dueDate, LocalDateTime completedAt) {
+        long minutesDifference = ChronoUnit.MINUTES.between(dueDate, completedAt);
+
+        CompletionTiming timing = new CompletionTiming();
+
+        if (minutesDifference < 0) {
+            // Completed early
+            timing.completedEarly = true;
+            timing.completedLate = false;
+            timing.timeAhead = formatTimeLeft(Math.abs(minutesDifference));
+        } else if (minutesDifference > 60) {
+            // Completed late (more than 1 hour after due date)
+            timing.completedEarly = false;
+            timing.completedLate = true;
+            timing.timeLate = formatTimeLeft(minutesDifference);
+        } else {
+            // Completed on time (within 1 hour window)
+            timing.completedEarly = false;
+            timing.completedLate = false;
+        }
+
+        return timing;
+    }
+
+    private Set<String> collectCompletionRecipientEmails(Subtask subtask, User completedBy) {
+        Set<String> emails = new HashSet<>();
+
+        // Add all task assignees
+        Set<User> assignees = subtask.getAssignees();
+        if (assignees != null) {
+            assignees.forEach(assignee -> {
+                addEmailIfValid(emails, assignee);
+            });
+        }
+
+        // Add task creator if not already included
+        addEmailIfValid(emails, subtask.getCreatedBy());
+
+        // Add subteam lead or manager if available (you may need to add this to your Subteam entity)
+        // addEmailIfValid(emails, subtask.getSubteam().getLead());
+
+        LOGGER.log(Level.INFO, "Completion email recipients for task " + subtask.getId() + ": " + emails);
+        return emails;
+    }
+
     private Set<String> collectRecipientEmails(Subtask subtask) {
         Set<String> emails = new HashSet<>();
         List<SubtaskAssignee> assignees = subtask.getSubtaskAssignees();
@@ -206,6 +290,21 @@ public class EmailService {
         return templateEngine.process("email/overdue-task-reminder", context);
     }
 
+    private String createCompletionEmailContent(Subtask subtask, User completedBy, LocalDateTime completedAt,
+                                                CompletionTiming timing, String userEmail) {
+        Context context = new Context();
+        context.setVariable("task", subtask);
+        context.setVariable("completedBy", completedBy);
+        context.setVariable("completedAt", completedAt);
+        context.setVariable("userEmail", userEmail);
+        context.setVariable("completedEarly", timing.completedEarly);
+        context.setVariable("completedLate", timing.completedLate);
+        context.setVariable("timeAhead", timing.timeAhead);
+        context.setVariable("timeLate", timing.timeLate);
+
+        return templateEngine.process("email/task-completed-reminder", context);
+    }
+
     private Message createEmailMessage(Set<String> recipients, Subtask subtask,
                                        String timeLeft, String emailContent) {
         try {
@@ -223,6 +322,18 @@ public class EmailService {
             return message;
         } catch (Exception e) {
             throw new RuntimeException("Failed to create email message", e);
+        }
+    }
+
+    private Message createCompletionEmailMessage(Set<String> recipients, Subtask subtask, String emailContent) {
+        try {
+            Message message = new Message();
+            message.setRaw(com.google.api.client.util.Base64.encodeBase64URLSafeString(
+                    createCompletionMimeMessage(recipients, subtask, emailContent)
+                            .getBytes("utf-8")));
+            return message;
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to create completion email message", e);
         }
     }
 
@@ -256,5 +367,55 @@ public class EmailService {
         LOGGER.log(Level.INFO, "Full MIME message: " + mimeMessage);
 
         return mimeMessage;
+    }
+
+    private String createCompletionMimeMessage(Set<String> recipients, Subtask subtask, String emailContent) {
+        String mimeMessage = "From: Task Management System <no-reply@tasksystem.com>\r\n" +
+                "To: " + String.join(",", recipients) + "\r\n" +
+                "Subject: Task Completed - " + subtask.getTitle() + "\r\n" +
+                "Content-Type: text/html; charset=utf-8\r\n\r\n" +
+                emailContent;
+
+        LOGGER.log(Level.INFO, "=== COMPLETION MIME MESSAGE DEBUG ===");
+        LOGGER.log(Level.INFO, "Recipients set: " + recipients);
+        LOGGER.log(Level.INFO, "MIME To field: " + String.join(",", recipients));
+
+        return mimeMessage;
+    }
+
+    private String formatTimeLeft(long totalMinutes) {
+        if (totalMinutes == 0) {
+            return "0 minutes";
+        }
+
+        long absoluteMinutes = Math.abs(totalMinutes);
+        long days = absoluteMinutes / 1440;
+        long hours = (absoluteMinutes % 1440) / 60;
+        long minutes = absoluteMinutes % 60;
+
+        StringBuilder timeLeft = new StringBuilder();
+
+        if (days > 0) {
+            timeLeft.append(days).append(" day").append(days > 1 ? "s" : "");
+            if (hours > 0) {
+                timeLeft.append(" ").append(hours).append(" hour").append(hours > 1 ? "s" : "");
+            }
+        } else if (hours > 0) {
+            timeLeft.append(hours).append(" hour").append(hours > 1 ? "s" : "");
+            if (minutes > 0) {
+                timeLeft.append(" ").append(minutes).append(" minute").append(minutes > 1 ? "s" : "");
+            }
+        } else {
+            timeLeft.append(minutes).append(" minute").append(minutes > 1 ? "s" : "");
+        }
+
+        return timeLeft.toString();
+    }
+
+    private static class CompletionTiming {
+        boolean completedEarly = false;
+        boolean completedLate = false;
+        String timeAhead = "";
+        String timeLate = "";
     }
 }
