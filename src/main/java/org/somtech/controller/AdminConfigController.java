@@ -28,7 +28,7 @@ import java.time.ZoneOffset;
         name = "Admin Configuration",
         description = "Toggle API endpoint options"
 )
-@RequestMapping("/api/admin/config")
+@RequestMapping("/api/v1/admin/config")
 @RequiresAccessLevel({0, 1})
 public class AdminConfigController {
 

@@ -23,7 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/admin/crypto")
+@RequestMapping("/api/v1/admin/crypto")
 @Tag(
         name = "Admin - Cryptography",
         description = "JWT cryptography configuration and management"

@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/admin/user-access")
+@RequestMapping("/api/v1/admin/user-access")
 @Tag(name = "User Access Levels", description = "Endpoints for managing user-specific access levels")
 public class UserAccessLevelController {
 

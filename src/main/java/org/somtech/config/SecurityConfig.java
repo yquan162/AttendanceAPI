@@ -110,17 +110,17 @@ public class SecurityConfig {
                                 "/actuator/health",
                                 "/actuator/info"
                         ).permitAll()
-                        .requestMatchers("/api/auth/login",
-                                "/api/auth/register",
-                                "/api/auth/refresh",
-                                "/api/auth/password-reset",
-                                "/api/auth/validate").permitAll()
+                        .requestMatchers("/api/v1/auth/login",
+                                "/api/v1/auth/register",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/password-reset",
+                                "/api/v1/auth/validate").permitAll()
 
                         // Authenticated endpoints
-                        .requestMatchers(HttpMethod.POST, "/api/attendance/scan/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/attendance/scan/**").authenticated()
 
                         // Access level 0-2 (SYSADMIN, ADMIN, LEAD)
-                        .requestMatchers("/api/admin/**").access((authenticationSupplier, context) -> {
+                        .requestMatchers("/api/v1/admin/**").access((authenticationSupplier, context) -> {
                             Authentication authentication = authenticationSupplier.get();
                             return new AuthorizationDecision(
                                     accessLevelService.hasAccessLevel(authentication, 0) ||
@@ -130,7 +130,7 @@ public class SecurityConfig {
                         })
 
                         // Access level 0-1 (SYSADMIN, ADMIN)
-                        .requestMatchers("/api/admin/user-access/**").access((authenticationSupplier, context) -> {
+                        .requestMatchers("/api/v1/admin/user-access/**").access((authenticationSupplier, context) -> {
                             Authentication authentication = authenticationSupplier.get();
                             return new AuthorizationDecision(
                                     accessLevelService.hasAccessLevel(authentication, 0) ||
@@ -139,7 +139,7 @@ public class SecurityConfig {
                         })
 
                         // Access level 0 only (SYSADMIN)
-                        .requestMatchers("/api/admin/config/**", "/api/admin/crypto/**").access((authenticationSupplier, context) -> {
+                        .requestMatchers("/api/v1/admin/config/**", "/api/v1/admin/crypto/**").access((authenticationSupplier, context) -> {
                             Authentication authentication = authenticationSupplier.get();
                             return new AuthorizationDecision(
                                     accessLevelService.hasAccessLevel(authentication, 0)
@@ -147,7 +147,7 @@ public class SecurityConfig {
                         })
 
                         // Subteam management - access levels 0-2
-                        .requestMatchers(HttpMethod.POST, "/api/subteams").access((authenticationSupplier, context) -> {
+                        .requestMatchers(HttpMethod.POST, "/api/v1/subteams").access((authenticationSupplier, context) -> {
                             Authentication authentication = authenticationSupplier.get();
                             return new AuthorizationDecision(
                                     accessLevelService.hasAccessLevel(authentication, 0) ||
@@ -155,7 +155,7 @@ public class SecurityConfig {
                                             accessLevelService.hasAccessLevel(authentication, 2)
                             );
                         })
-                        .requestMatchers(HttpMethod.PUT, "/api/subteams/**").access((authenticationSupplier, context) -> {
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/subteams/**").access((authenticationSupplier, context) -> {
                             Authentication authentication = authenticationSupplier.get();
                             return new AuthorizationDecision(
                                     accessLevelService.hasAccessLevel(authentication, 0) ||
@@ -163,13 +163,13 @@ public class SecurityConfig {
                                             accessLevelService.hasAccessLevel(authentication, 2)
                             );
                         })
-                        .requestMatchers("/api/subteams/{subteamId}/tasks/**").authenticated()
+                        .requestMatchers("/api/v1/subteams/{subteamId}/tasks/**").authenticated()
 
                         // TOTP and authentication endpoints
                         .requestMatchers(
-                                "/api/auth/totp/setup",
-                                "/api/auth/totp/verify",
-                                "/api/auth/logout"
+                                "/api/v1/auth/totp/setup",
+                                "/api/v1/auth/totp/verify",
+                                "/api/v1/auth/logout"
                         ).authenticated()
                         .anyRequest().authenticated()
                 )

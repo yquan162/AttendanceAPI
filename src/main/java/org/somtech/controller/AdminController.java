@@ -40,7 +40,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/admin")
+@RequestMapping("/api/v1/admin")
 @Tag(
         name = "Admin",
         description = "User management operations (Admin only)"

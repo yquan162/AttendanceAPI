@@ -43,7 +43,7 @@ import java.util.stream.Collectors;
         name = "User",
         description = "User profile and attendance information"
 )
-@RequestMapping("/api/users")
+@RequestMapping("/api/v1/users")
 public class UserController {
 
     private final UserRepository userRepository;

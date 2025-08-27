@@ -53,7 +53,7 @@ import java.util.stream.Collectors;
         name = "Meeting",
         description = "Meeting management operations (Admin only)"
 )
-@RequestMapping("/api/admin")
+@RequestMapping("/api/v1/admin")
 @RequiresAccessLevel({0, 1, 2})
 public class MeetingController {
     private static final Logger log = LoggerFactory.getLogger(MeetingController.class);

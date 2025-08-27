@@ -31,7 +31,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/subteams")
+@RequestMapping("/api/v1/subteams")
 @Tag(name = "Subteam", description = "Subteam management operations")
 @RequiresAccessLevel({0, 1, 2})
 public class SubteamController {

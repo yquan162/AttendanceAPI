@@ -20,7 +20,7 @@ import java.util.TreeMap;
  * Admin controller for managing cache operations
  */
 @RestController
-@RequestMapping("/api/admin/cache")
+@RequestMapping("/api/v1/admin/cache")
 @Tag(name = "Cache Management", description = "Admin operations for cache management")
 @RequiresAccessLevel(0) // Only system admin
 public class CacheManagementController {

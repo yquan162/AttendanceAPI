@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit;
 
 @RestController
 @Tag(name = "Attendance", description = "Attendance endpoints")
-@RequestMapping("/api/attendance")
+@RequestMapping("/api/v1/attendance")
 public class AttendanceController {
 
     private final MeetingRepository meetingRepository;

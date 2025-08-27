@@ -15,7 +15,6 @@ import org.somtech.model.response.PaginatedResponse;
 import org.somtech.model.response.SubtaskResponse;
 import org.somtech.repository.*;
 import org.somtech.security.RequiresAccessLevel;
-import org.somtech.service.EmailService;
 import org.somtech.service.SubtaskService;
 import org.somtech.service.CacheService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -68,7 +67,7 @@ public class SubtaskController {
         this.cacheService = cacheService;
     }
 
-    @PostMapping("/api/subteams/{subteamId}/tasks")
+    @PostMapping("/api/v1/subteams/{subteamId}/tasks")
     @Operation(summary = "Create a new subtask")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Subtask created successfully"),
@@ -103,7 +102,7 @@ public class SubtaskController {
                 .body(new SubtaskResponse(savedSubtask));
     }
 
-    @GetMapping("/api/subteams/{subteamId}/tasks")
+    @GetMapping("/api/v1/subteams/{subteamId}/tasks")
     @Operation(
             summary = "List all tasks in subteam",
             description = "Retrieve paginated list of all tasks in a specific subteam",
@@ -141,7 +140,7 @@ public class SubtaskController {
         return ResponseEntity.ok(new PaginatedResponse<>(tasksPage, content, null));
     }
 
-    @PutMapping("/api/tasks/{taskId}/assign")
+    @PutMapping("/api/v1/tasks/{taskId}/assign")
     @Operation(summary = "Assign subtask to user")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(3)
@@ -165,7 +164,7 @@ public class SubtaskController {
     }
 
 
-    @PatchMapping("/api/tasks/{taskId}/status")
+    @PatchMapping("/api/v1/tasks/{taskId}/status")
     @Operation(summary = "Update subtask status")
     @RequiresAccessLevel(3)
     @ApiResponses({
@@ -217,7 +216,7 @@ public class SubtaskController {
         return ResponseEntity.ok(new SubtaskResponse(updated));
     }
 
-    @DeleteMapping("/api/tasks/{taskId}")
+    @DeleteMapping("/api/v1/tasks/{taskId}")
     @Operation(summary = "Delete subtask")
     @RequiresAccessLevel(3)
     @SecurityRequirement(name = "Bearer Authentication")
@@ -246,7 +245,7 @@ public class SubtaskController {
         return ResponseEntity.noContent().build();
     }
 
-    @GetMapping("/api/tasks/{taskId}")
+    @GetMapping("/api/v1/tasks/{taskId}")
     @Operation(summary = "Get subtask details")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(4)
@@ -256,7 +255,7 @@ public class SubtaskController {
         return ResponseEntity.ok(new SubtaskResponse(subtask));
     }
 
-    @GetMapping("/api/tasks/assigned-to-me")
+    @GetMapping("/api/v1/tasks/assigned-to-me")
     @Operation(summary = "Get tasks assigned to current user (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(4)
@@ -284,7 +283,7 @@ public class SubtaskController {
         return ResponseEntity.ok(new PaginatedResponse<>(tasksPage, content, null));
     }
 
-    @GetMapping("/api/tasks/created-by-me")
+    @GetMapping("/api/v1/tasks/created-by-me")
     @Operation(summary = "Get tasks created by current user (paginated)")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<PaginatedResponse<SubtaskResponse>> getTasksICreated(
@@ -314,7 +313,7 @@ public class SubtaskController {
     }
 
 
-    @DeleteMapping("/api/tasks/{taskId}/assignees/{userId}")
+    @DeleteMapping("/api/v1/tasks/{taskId}/assignees/{userId}")
     @Operation(summary = "Remove assignee from subtask")
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel(3)

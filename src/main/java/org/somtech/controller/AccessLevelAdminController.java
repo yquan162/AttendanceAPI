@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/admin/access-levels")
+@RequestMapping("/api/v1/admin/access-levels")
 @Tag(name = "Access Level Management", description = "API endpoints for managing access levels")
 public class AccessLevelAdminController {
 
