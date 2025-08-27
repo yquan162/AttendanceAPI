@@ -14,6 +14,7 @@ public class UnattendedMeetingDto {
     private String token;
     private MeetingScope scope;
     private String subteam;
+    private int points;
 
     public UnattendedMeetingDto(Meeting meeting) {
         this.id = meeting.getId();
@@ -23,6 +24,7 @@ public class UnattendedMeetingDto {
         this.token = meeting.getToken();
         this.scope = meeting.getScope();
         this.subteam = meeting.getSubteam();
+        this.points = meeting.getPoints();
     }
 
     // Getters
@@ -33,4 +35,5 @@ public class UnattendedMeetingDto {
     public String getToken() { return token; }
     public MeetingScope getScope() { return scope; }
     public String getSubteam() { return subteam; }
+    public int getPoints() { return points; }
 }
