@@ -301,24 +301,56 @@ public class SetupWizard {
 
     private static void initializeLanterna() throws IOException {
         DefaultTerminalFactory terminalFactory = new DefaultTerminalFactory();
+        terminalFactory.setTerminalEmulatorTitle("Task Management System - Setup");
 
-        if (System.getProperty("os.name").toLowerCase().contains("win")) {
-            terminalFactory.setPreferTerminalEmulator(true);
-            terminalFactory.setForceAWTOverSwing(true);
+        // Try console terminal first if available
+        try {
+            if (System.console() != null && System.getenv("TERM") != null) {
+                terminalFactory.setForceTextTerminal(true);
+                Terminal terminal = terminalFactory.createTerminal();
+                screen = new TerminalScreen(terminal);
+                screen.startScreen();
+                textGUI = new MultiWindowTextGUI(screen);
+                log.info("Using console terminal");
+                return;
+            }
+        } catch (Exception e) {
+            log.debug("Console terminal initialization failed: {}", e.getMessage());
         }
 
+        // Try terminal emulator with OS-specific settings
         try {
+            if (System.getProperty("os.name").toLowerCase().contains("win")) {
+                terminalFactory.setPreferTerminalEmulator(true);
+                terminalFactory.setForceAWTOverSwing(true);
+            } else {
+                terminalFactory.setPreferTerminalEmulator(true);
+            }
+
             Terminal terminal = terminalFactory.createTerminal();
             screen = new TerminalScreen(terminal);
             screen.startScreen();
             textGUI = new MultiWindowTextGUI(screen);
+            log.info("Using terminal emulator");
+            return;
         } catch (IOException e) {
-            log.error("Failed to initialize terminal: {}", e.getMessage());
+            log.warn("Terminal emulator initialization failed: {}", e.getMessage());
+        }
+
+        // Final fallback: force terminal emulator
+        try {
+            terminalFactory = new DefaultTerminalFactory(); // Reset factory
+            terminalFactory.setTerminalEmulatorTitle("Task Management System - Setup");
             terminalFactory.setPreferTerminalEmulator(true);
-            Terminal terminal = terminalFactory.createTerminal();
+
+            Terminal terminal = terminalFactory.createTerminalEmulator();
             screen = new TerminalScreen(terminal);
             screen.startScreen();
             textGUI = new MultiWindowTextGUI(screen);
+            log.info("Using forced terminal emulator");
+        } catch (Exception e) {
+            log.error("All terminal initialization methods failed: {}", e.getMessage());
+            throw new IOException("Cannot initialize any terminal type: " + e.getMessage());
         }
     }
 
