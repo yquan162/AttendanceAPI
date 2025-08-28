@@ -55,22 +55,34 @@ public class EmailService {
         this.templateEngine = templateEngine;
     }
 
-    @PostConstruct
-    public void init() throws IOException, GeneralSecurityException {
+    public void initializeConnection() throws IOException, GeneralSecurityException {
+        getGmailService(); // This will trigger OAuth flow if needed
+        LOGGER.log(Level.INFO, "Gmail connection initialized and ready");
+    }
+
+    private Gmail getGmailService() throws IOException, GeneralSecurityException {
+        if (gmailService == null) {
+            initializeGmailService();
+        }
+        return gmailService;
+    }
+
+    private void initializeGmailService() throws IOException, GeneralSecurityException {
         final NetHttpTransport HTTP_TRANSPORT = GoogleNetHttpTransport.newTrustedTransport();
 
-        // Load client secrets
+        if (!credentialsResource.exists()) {
+            throw new IOException("credentials.json file not found. Please run setup wizard to configure Gmail OAuth2 credentials.");
+        }
+
         InputStream in = credentialsResource.getInputStream();
         GoogleClientSecrets clientSecrets = GoogleClientSecrets.load(JSON_FACTORY, new InputStreamReader(in));
 
-        // Build flow and trigger user authorization request
         GoogleAuthorizationCodeFlow flow = new GoogleAuthorizationCodeFlow.Builder(
                 HTTP_TRANSPORT, JSON_FACTORY, clientSecrets, SCOPES)
                 .setDataStoreFactory(new FileDataStoreFactory(new java.io.File(TOKENS_DIRECTORY_PATH)))
                 .setAccessType("offline")
                 .build();
 
-        // Authorize and create Gmail service instance
         Credential credential = new AuthorizationCodeInstalledApp(
                 flow,
                 new LocalServerReceiver.Builder().setPort(8888).build()
@@ -79,6 +91,13 @@ public class EmailService {
         this.gmailService = new Gmail.Builder(HTTP_TRANSPORT, JSON_FACTORY, credential)
                 .setApplicationName(APPLICATION_NAME)
                 .build();
+
+        LOGGER.log(Level.INFO, "Gmail service initialized successfully");
+    }
+
+    public void refreshCredentials() {
+        this.gmailService = null;
+        LOGGER.log(Level.INFO, "Gmail service credentials cleared - will reinitialize on next use");
     }
 
     public boolean sendTaskReminderEmail(Subtask subtask, String timeLeft) {
@@ -99,7 +118,7 @@ public class EmailService {
             String emailContent = createEmailContent(subtask, timeLeft, "");
             Message message = createEmailMessage(recipientEmails, subtask, timeLeft, emailContent);
 
-            this.gmailService.users().messages().send("me", message).execute();
+            getGmailService().users().messages().send("me", message).execute();
             LOGGER.log(Level.INFO, "Sent reminder email for task: " + subtask.getId());
 
             return true;
@@ -152,7 +171,7 @@ public class EmailService {
                     Set<String> singleRecipient = Set.of(user.getEmail());
                     Message message = createEmailMessage(singleRecipient, subtask, timeLeft, emailContent);
 
-                    this.gmailService.users().messages().send("me", message).execute();
+                    getGmailService().users().messages().send("me", message).execute();
 
                     String emailType = isOverdue ? "overdue" : "reminder";
                     LOGGER.log(Level.INFO, "Sent " + emailType + " email for task: " + subtask.getId() + " to: " + user.getEmail());
@@ -195,7 +214,7 @@ public class EmailService {
                 String emailContent = createCompletionEmailContent(subtask, completedBy, completedAt, timing, email);
                 Message message = createCompletionEmailMessage(Set.of(email), subtask, emailContent);
 
-                this.gmailService.users().messages().send("me", message).execute();
+                getGmailService().users().messages().send("me", message).execute();
                 LOGGER.log(Level.INFO, "Sent completion email for task: " + subtask.getId() + " to: " + email);
             }
 
@@ -354,7 +373,7 @@ public class EmailService {
     }
 
     private String createOverdueMimeMessage(Set<String> recipients, Subtask subtask,
-                                     String timeLeft, String emailContent) {
+                                            String timeLeft, String emailContent) {
         String mimeMessage = "From: Task Management System <no-reply@tasksystem.com>\r\n" +
                 "To: " + String.join(",", recipients) + "\r\n" +
                 "Subject: Overdue: Task was due " + timeLeft.replace("-", "") + " ago" + " - " + subtask.getTitle() + "\r\n" +

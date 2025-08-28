@@ -164,6 +164,15 @@ public class SetupWizard {
             initializeLanterna();
             try {
                 configureEmailCredentials();
+
+                new MessageDialogBuilder()
+                        .setTitle("Credentials Configured")
+                        .setText("Credentials have been configured successfully!\n\n" +
+                                "Gmail will initialize on first email send and trigger OAuth popup.")
+                        .addButton(MessageDialogButton.OK)
+                        .build()
+                        .showDialog(textGUI);
+
             } catch (Exception e) {
                 log.error("Error during credentials setup: {}", e.getMessage(), e);
                 if (screen != null) {
