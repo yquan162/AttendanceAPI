@@ -28,11 +28,11 @@ public class JpaConfig {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
         em.setDataSource(dataSource);
         // Ensure all relevant entity packages are scanned
-        em.setPackagesToScan("org.somtech.model.entity", "org.somtech.config", "org.somtech.model.request"); // Added request package if entities are there
+        em.setPackagesToScan("org.somtech.model.entity", "org.somtech.config", "org.somtech.model.request");
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
         // DDL generation should be false when using Flyway primarily
-        vendorAdapter.setGenerateDdl(false); // Changed from true
+        vendorAdapter.setGenerateDdl(false);
         vendorAdapter.setDatabase(Database.POSTGRESQL);
         em.setJpaVendorAdapter(vendorAdapter);
 
@@ -40,6 +40,7 @@ public class JpaConfig {
         properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
         properties.setProperty("hibernate.show_sql", String.valueOf(showSql));
         properties.setProperty("hibernate.format_sql", String.valueOf(showSql)); // Only format if showing SQL
+        properties.setProperty("hibernate.physical_naming_strategy", "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy");
 
         em.setJpaProperties(properties);
 
