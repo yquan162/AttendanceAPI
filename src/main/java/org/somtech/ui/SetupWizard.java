@@ -452,13 +452,6 @@ public class SetupWizard {
                 .showDialog(textGUI);
     }
 
-    // ... [Keep all your existing private methods unchanged] ...
-    // configureEmailCredentials(), selectCredentialsFile(), enterCredentialsManually(),
-    // copyCredentialsFile(), validateAndSaveCredentials(), validateCredentialsJson(),
-    // createResourcesCredentialsPath(), generateRandomHex(), getPostgresCredentials(),
-    // getRsaKeyDirectory(), isValidPath(), generateRsaKeys(), setRestrictedPermissions(),
-    // savePemFile(), PostgresCredentials class
-
     private static void configureEmailCredentials() {
         BasicWindow window = new BasicWindow("Email Service Configuration");
         Panel panel = new Panel();
