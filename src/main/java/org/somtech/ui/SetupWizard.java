@@ -17,10 +17,12 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.security.*;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.Base64;
 
 public class SetupWizard {
@@ -120,13 +122,15 @@ public class SetupWizard {
         String currentDir = System.getProperty("user.dir");
         Path propertiesPath = Paths.get(currentDir, "application.properties");
         Path devPropertiesPath = Paths.get(currentDir, "src", "main", "resources", "application.properties");
+        Path credentialsPath = Paths.get(currentDir, "src", "main", "resources", "credentials.json");
 
         boolean propertiesExists = Files.exists(propertiesPath);
         boolean devPropertiesExists = Files.exists(devPropertiesPath);
+        boolean credentialsExists = Files.exists(credentialsPath);
 
-        // For debugging
         log.info("Properties path exists: {}", propertiesExists);
         log.info("Dev properties path exists: {}", devPropertiesExists);
+        log.info("Credentials path exists: {}", credentialsExists);
 
         if (!propertiesExists && !devPropertiesExists) {
             initializeLanterna();
@@ -156,13 +160,40 @@ public class SetupWizard {
                     }
                 }
             }
+        } else if (!credentialsExists) {
+            initializeLanterna();
+            try {
+                configureEmailCredentials();
+            } catch (Exception e) {
+                log.error("Error during credentials setup: {}", e.getMessage(), e);
+                if (screen != null) {
+                    try {
+                        new MessageDialogBuilder()
+                                .setTitle("Credentials Setup Error")
+                                .setText("An error occurred during credentials setup: " + e.getMessage() +
+                                        "\n\nPlease check the logs for more details.")
+                                .addButton(MessageDialogButton.OK)
+                                .build()
+                                .showDialog(textGUI);
+                    } catch (Exception dialogEx) {
+                        log.error("Failed to show error dialog: {}", dialogEx.getMessage());
+                    }
+                }
+            } finally {
+                if (screen != null) {
+                    try {
+                        screen.stopScreen();
+                    } catch (IOException e) {
+                        log.error("Failed to stop screen: {}", e.getMessage());
+                    }
+                }
+            }
         }
     }
 
     private static void initializeLanterna() throws IOException {
         DefaultTerminalFactory terminalFactory = new DefaultTerminalFactory();
 
-        // Configure for Windows
         if (System.getProperty("os.name").toLowerCase().contains("win")) {
             terminalFactory.setPreferTerminalEmulator(true);
             terminalFactory.setForceAWTOverSwing(true);
@@ -175,7 +206,6 @@ public class SetupWizard {
             textGUI = new MultiWindowTextGUI(screen);
         } catch (IOException e) {
             log.error("Failed to initialize terminal: {}", e.getMessage());
-            // Fallback to SwingTerminal if regular terminal creation fails
             terminalFactory.setPreferTerminalEmulator(true);
             Terminal terminal = terminalFactory.createTerminal();
             screen = new TerminalScreen(terminal);
@@ -189,9 +219,7 @@ public class SetupWizard {
         PostgresCredentials credentials = getPostgresCredentials();
         String keyDirectory = getRsaKeyDirectory();
 
-        // Normalize the key directory for storing in properties
         if (keyDirectory != null && !keyDirectory.equals("keys")) {
-            // Use standard directory separator for storage
             keyDirectory = keyDirectory.replace('\\', '/');
 
             try {
@@ -201,14 +229,13 @@ public class SetupWizard {
                 showErrorMessage("RSA Key Generation Error",
                         "Failed to generate RSA keys: " + e.getMessage() +
                                 "\n\nThe application will continue, but you will need to generate keys manually.");
-
-                // Fallback to default directory
                 keyDirectory = "keys";
             }
         } else {
-            // Default key directory to be handled by auto generation
             keyDirectory = "keys";
         }
+
+        configureEmailCredentials();
 
         String properties = String.format(DEFAULT_PROPERTIES_TEMPLATE,
                 keyDirectory,
@@ -231,8 +258,9 @@ public class SetupWizard {
                         "1. Create application.properties\n" +
                         "2. Configure database connection\n" +
                         "3. Set up RSA keys for JWT authentication\n" +
-                        "4. Configure rate limiting and security features\n" +
-                        "5. Create default admin accounts")
+                        "4. Configure Gmail OAuth2 credentials\n" +
+                        "5. Configure rate limiting and security features\n" +
+                        "6. Create default admin accounts")
                 .addButton(MessageDialogButton.OK)
                 .build()
                 .showDialog(textGUI);
@@ -259,6 +287,382 @@ public class SetupWizard {
                 .addButton(MessageDialogButton.OK)
                 .build()
                 .showDialog(textGUI);
+    }
+
+    private static void configureEmailCredentials() {
+        BasicWindow window = new BasicWindow("Email Service Configuration");
+        Panel panel = new Panel();
+        panel.setLayoutManager(new GridLayout(1));
+
+        panel.addComponent(new Label("Gmail OAuth2 service requires a credentials.json file."));
+        panel.addComponent(new Label("This is required for the application to function."));
+        panel.addComponent(new Label(""));
+        panel.addComponent(new Label("Choose how to provide the credentials:"));
+
+        Panel buttonPanel = new Panel();
+        buttonPanel.setLayoutManager(new GridLayout(1).setHorizontalSpacing(1));
+
+        final String[] choice = {null};
+
+        Button selectFileButton = new Button("Select File", () -> {
+            choice[0] = "file";
+            window.close();
+        });
+
+        Button enterTextButton = new Button("Enter JSON Text", () -> {
+            choice[0] = "text";
+            window.close();
+        });
+
+        Button exitButton = new Button("Exit Application", () -> {
+            choice[0] = "exit";
+            window.close();
+        });
+
+        buttonPanel.addComponent(selectFileButton);
+        buttonPanel.addComponent(enterTextButton);
+        buttonPanel.addComponent(exitButton);
+
+        panel.addComponent(buttonPanel);
+        window.setComponent(panel);
+        window.setHints(Arrays.asList(Window.Hint.CENTERED, Window.Hint.MODAL));
+
+        textGUI.addWindowAndWait(window);
+
+        if ("file".equals(choice[0])) {
+            if (!selectCredentialsFile()) {
+                // If file selection failed, try again
+                configureEmailCredentials();
+            }
+        } else if ("text".equals(choice[0])) {
+            if (!enterCredentialsManually()) {
+                // If manual entry failed, try again
+                configureEmailCredentials();
+            }
+        } else {
+            // User chose to exit
+            try {
+                if (screen != null) {
+                    screen.stopScreen();
+                }
+            } catch (IOException e) {
+                log.error("Failed to stop screen: {}", e.getMessage());
+            }
+            log.error("User chose to exit without providing credentials");
+            System.exit(1);
+        }
+    }
+
+    private static boolean selectCredentialsFile() {
+        try {
+            String selectedFile = selectCredentialsFileSimple();
+
+            if (selectedFile != null) {
+                return copyCredentialsFile(selectedFile);
+            } else {
+                new MessageDialogBuilder()
+                        .setTitle("File Selection Cancelled")
+                        .setText("No file selected. Please try again.")
+                        .addButton(MessageDialogButton.OK)
+                        .build()
+                        .showDialog(textGUI);
+                return false;
+            }
+
+        } catch (Exception e) {
+            log.error("Error in credentials file selection: {}", e.getMessage());
+            showErrorMessage("File Selection Error",
+                    "Error selecting credentials file: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static String selectCredentialsFileSimple() {
+        BasicWindow window = new BasicWindow("Select credentials.json File");
+        Panel panel = new Panel();
+        panel.setLayoutManager(new GridLayout(1));
+
+        panel.addComponent(new Label("Enter the full path to your credentials.json file:"));
+        panel.addComponent(new Label("Example: C:\\Users\\YourName\\Downloads\\credentials.json"));
+        panel.addComponent(new Label("Or use the directory browser and then type the filename."));
+
+        TextBox pathTextBox = new TextBox(new TerminalSize(60, 1));
+        panel.addComponent(pathTextBox);
+
+        Button browseButton = new Button("Browse Directory", () -> {
+            try {
+                DirectoryBrowserDialog browser = new DirectoryBrowserDialog(
+                        "Select Directory containing credentials.json",
+                        "Navigate to the directory containing your credentials.json file:",
+                        System.getProperty("user.home"));
+
+                String selectedDir = browser.showDialog(textGUI);
+                if (selectedDir != null) {
+                    String fullPath = selectedDir + File.separator + "credentials.json";
+                    pathTextBox.setText(fullPath);
+                }
+            } catch (Exception e) {
+                log.error("Error in directory browser: {}", e.getMessage());
+            }
+        });
+
+        Panel buttonPanel = new Panel();
+        buttonPanel.setLayoutManager(new GridLayout(3).setHorizontalSpacing(1));
+
+        final String[] selectedPath = {null};
+
+        Button selectButton = new Button("Select", () -> {
+            String path = pathTextBox.getText().trim();
+            if (path.isEmpty()) {
+                showErrorMessage("No Path", "Please enter a file path.");
+                return;
+            }
+
+            File file = new File(path);
+            if (!file.exists()) {
+                showErrorMessage("File Not Found", "The specified file does not exist:\n" + path);
+                return;
+            }
+
+            if (!file.isFile()) {
+                showErrorMessage("Not a File", "The specified path is not a file:\n" + path);
+                return;
+            }
+
+            selectedPath[0] = path;
+            window.close();
+        });
+
+        Button cancelButton = new Button("Cancel", window::close);
+
+        buttonPanel.addComponent(browseButton);
+        buttonPanel.addComponent(selectButton);
+        buttonPanel.addComponent(cancelButton);
+
+        panel.addComponent(buttonPanel);
+        window.setComponent(panel);
+        window.setHints(Arrays.asList(Window.Hint.CENTERED, Window.Hint.MODAL));
+
+        textGUI.addWindowAndWait(window);
+        return selectedPath[0];
+    }
+
+    private static boolean enterCredentialsManually() {
+        BasicWindow window = new BasicWindow("Enter credentials.json");
+        Panel panel = new Panel();
+        panel.setLayoutManager(new GridLayout(1));
+
+        panel.addComponent(new Label("Enter your credentials.json content below:"));
+        panel.addComponent(new Label("(Copy the entire JSON from Google Cloud Console)"));
+        panel.addComponent(new Label("Use the Paste button to paste from clipboard"));
+
+        TextBox jsonTextBox = new TextBox(new TerminalSize(60, 15));
+        jsonTextBox.setVerticalFocusSwitching(false);
+        panel.addComponent(jsonTextBox);
+
+        Panel buttonPanel = new Panel();
+        buttonPanel.setLayoutManager(new GridLayout(3).setHorizontalSpacing(1));
+
+        final boolean[] success = {false};
+
+        Button pasteButton = new Button("Paste from Clipboard", () -> {
+            try {
+                java.awt.datatransfer.Clipboard clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
+                java.awt.datatransfer.DataFlavor flavor = java.awt.datatransfer.DataFlavor.stringFlavor;
+                if (clipboard.isDataFlavorAvailable(flavor)) {
+                    String clipboardText = (String) clipboard.getData(flavor);
+                    jsonTextBox.setText(clipboardText);
+                } else {
+                    showErrorMessage("Clipboard Error", "No text found in clipboard.");
+                }
+            } catch (Exception e) {
+                showErrorMessage("Clipboard Error", "Failed to read from clipboard: " + e.getMessage());
+            }
+        });
+
+        Button saveButton = new Button("Save", () -> {
+            String jsonContent = jsonTextBox.getText().trim();
+            if (validateAndSaveCredentials(jsonContent)) {
+                success[0] = true;
+                window.close();
+            }
+        });
+
+        Button cancelButton = new Button("Cancel", window::close);
+
+        buttonPanel.addComponent(pasteButton);
+        buttonPanel.addComponent(saveButton);
+        buttonPanel.addComponent(cancelButton);
+        panel.addComponent(buttonPanel);
+
+        window.setComponent(panel);
+        window.setHints(Arrays.asList(Window.Hint.CENTERED, Window.Hint.MODAL));
+
+        textGUI.addWindowAndWait(window);
+        return success[0];
+    }
+
+    private static boolean copyCredentialsFile(String sourceFilePath) {
+        try {
+            File sourceFile = new File(sourceFilePath);
+
+            if (!sourceFile.getName().equals("credentials.json")) {
+                MessageDialogButton result = new MessageDialogBuilder()
+                        .setTitle("File Name Warning")
+                        .setText("Selected file is not named 'credentials.json'.\n" +
+                                "Continue anyway?")
+                        .addButton(MessageDialogButton.Yes)
+                        .addButton(MessageDialogButton.No)
+                        .build()
+                        .showDialog(textGUI);
+
+                if (result == MessageDialogButton.No) {
+                    return false;
+                }
+            }
+
+            String jsonContent = Files.readString(sourceFile.toPath());
+            if (!validateCredentialsJson(jsonContent)) {
+                return false;
+            }
+
+            Path targetPath = createResourcesCredentialsPath();
+
+            Files.copy(sourceFile.toPath(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+
+            new MessageDialogBuilder()
+                    .setTitle("Credentials Configured")
+                    .setText("credentials.json has been successfully copied to:\n" +
+                            targetPath.toString())
+                    .addButton(MessageDialogButton.OK)
+                    .build()
+                    .showDialog(textGUI);
+
+            log.info("Credentials file copied to: {}", targetPath);
+            return true;
+
+        } catch (Exception e) {
+            log.error("Error copying credentials file: {}", e.getMessage());
+            showErrorMessage("File Copy Error",
+                    "Failed to copy credentials file: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static boolean validateAndSaveCredentials(String jsonContent) {
+        if (jsonContent.isEmpty()) {
+            showErrorMessage("Empty Content", "Please enter the JSON content.");
+            return false;
+        }
+
+        if (!validateCredentialsJson(jsonContent)) {
+            return false;
+        }
+
+        try {
+            Path targetPath = createResourcesCredentialsPath();
+            Files.writeString(targetPath, jsonContent);
+
+            new MessageDialogBuilder()
+                    .setTitle("Credentials Saved")
+                    .setText("credentials.json has been created successfully at:\n" +
+                            targetPath.toString())
+                    .addButton(MessageDialogButton.OK)
+                    .build()
+                    .showDialog(textGUI);
+
+            log.info("Credentials file created at: {}", targetPath);
+            return true;
+
+        } catch (Exception e) {
+            log.error("Error saving credentials: {}", e.getMessage());
+            showErrorMessage("Save Error",
+                    "Failed to save credentials: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static boolean validateCredentialsJson(String jsonContent) {
+        try {
+            if (!jsonContent.trim().startsWith("{") || !jsonContent.trim().endsWith("}")) {
+                showErrorMessage("Invalid JSON",
+                        "The content doesn't appear to be valid JSON.");
+                return false;
+            }
+
+            // Check for the required structure: {"installed": {...}}
+            if (!jsonContent.contains("\"installed\"")) {
+                showErrorMessage("Invalid Structure",
+                        "The JSON must contain an 'installed' object.\n" +
+                                "This should be a desktop application credential from Google Cloud Console.");
+                return false;
+            }
+
+            // Check for required OAuth2 fields within the installed object
+            String[] requiredFields = {
+                    "client_id",
+                    "client_secret",
+                    "auth_uri",
+                    "token_uri",
+                    "project_id"
+            };
+
+            StringBuilder missingFields = new StringBuilder();
+            for (String field : requiredFields) {
+                if (!jsonContent.contains("\"" + field + "\"")) {
+                    if (missingFields.length() > 0) {
+                        missingFields.append(", ");
+                    }
+                    missingFields.append(field);
+                }
+            }
+
+            if (missingFields.length() > 0) {
+                MessageDialogButton result = new MessageDialogBuilder()
+                        .setTitle("Missing Required Fields")
+                        .setText("The following required fields are missing:\n" +
+                                missingFields.toString() + "\n\n" +
+                                "This may not be a valid OAuth2 desktop application credential.\n" +
+                                "Continue anyway?")
+                        .addButton(MessageDialogButton.Yes)
+                        .addButton(MessageDialogButton.No)
+                        .build()
+                        .showDialog(textGUI);
+
+                return result == MessageDialogButton.Yes;
+            }
+
+            // Check for redirect_uris array
+            if (!jsonContent.contains("redirect_uris")) {
+                MessageDialogButton result = new MessageDialogBuilder()
+                        .setTitle("Missing redirect_uris")
+                        .setText("The credential file doesn't contain 'redirect_uris'.\n" +
+                                "This is typically required for OAuth2 desktop applications.\n\n" +
+                                "Continue anyway?")
+                        .addButton(MessageDialogButton.Yes)
+                        .addButton(MessageDialogButton.No)
+                        .build()
+                        .showDialog(textGUI);
+
+                return result == MessageDialogButton.Yes;
+            }
+
+            return true;
+
+        } catch (Exception e) {
+            showErrorMessage("JSON Validation Error",
+                    "Error validating JSON content: " + e.getMessage());
+            return false;
+        }
+    }
+
+    private static Path createResourcesCredentialsPath() throws IOException {
+        String currentDir = System.getProperty("user.dir");
+        Path resourcesDir = Paths.get(currentDir, "src", "main", "resources");
+
+        Files.createDirectories(resourcesDir);
+
+        return resourcesDir.resolve("credentials.json");
     }
 
     private static String generateRandomHex(int size) {
@@ -328,7 +732,6 @@ public class SetupWizard {
     }
 
     private static String getRsaKeyDirectory() {
-        // Ask if user wants to customize key location
         MessageDialogButton choice = new MessageDialogBuilder()
                 .setTitle("RSA Key Location")
                 .setText("Would you like to specify a custom location for RSA key storage?\n\n" +
@@ -340,15 +743,13 @@ public class SetupWizard {
                 .showDialog(textGUI);
 
         if (choice == MessageDialogButton.No) {
-            return "keys"; // Use default location
+            return "keys";
         }
 
-        // Create a reference to hold our directory selection
         String initialDir = new File("keys").getAbsolutePath();
         String selectedPath = null;
 
         try {
-            // Use our new directory browser dialog!
             DirectoryBrowserDialog browser = new DirectoryBrowserDialog(
                     "Select RSA Key Directory",
                     "Use keyboard to navigate and select a directory for RSA key storage:",
@@ -356,7 +757,6 @@ public class SetupWizard {
 
             selectedPath = browser.showDialog(textGUI);
 
-            // If user cancelled, use the default
             if (selectedPath == null) {
                 showErrorMessage("Directory Selection Cancelled",
                         "No directory selected. Using default directory.");
@@ -367,7 +767,7 @@ public class SetupWizard {
                 showErrorMessage("Invalid Path",
                         "The path contains invalid characters.\n" +
                                 "Please use simple paths with forward slashes.");
-                return "keys"; // Default if invalid
+                return "keys";
             }
 
             return selectedPath;
@@ -380,8 +780,6 @@ public class SetupWizard {
     }
 
     private static boolean isValidPath(String path) {
-        // Basic validation to catch problematic characters
-        // This is a simplified check - real validation depends on OS
         return !path.contains("<") &&
                 !path.contains(">") &&
                 !path.contains("\"") &&
@@ -391,7 +789,6 @@ public class SetupWizard {
     }
 
     private static void generateRsaKeys(String directory) throws Exception {
-        // Use File API for better cross-platform support
         File keyDir = new File(directory);
         if (!keyDir.exists()) {
             boolean created = keyDir.mkdirs();
@@ -405,28 +802,23 @@ public class SetupWizard {
         File privateKeyPemFile = new File(keyDir, "jwt_private.pem");
         File publicKeyPemFile = new File(keyDir, "jwt_public.pem");
 
-        // Generate key pair
         KeyPairGenerator keyGen = KeyPairGenerator.getInstance("RSA");
-        keyGen.initialize(4096, new SecureRandom()); // Always use 4096 for best security
+        keyGen.initialize(4096, new SecureRandom());
         KeyPair keyPair = keyGen.generateKeyPair();
 
-        // Save private key in DER format
         PKCS8EncodedKeySpec privateKeySpec = new PKCS8EncodedKeySpec(keyPair.getPrivate().getEncoded());
         Files.write(privateKeyFile.toPath(), privateKeySpec.getEncoded());
         setRestrictedPermissions(privateKeyFile);
 
-        // Save public key in DER format
         X509EncodedKeySpec publicKeySpec = new X509EncodedKeySpec(keyPair.getPublic().getEncoded());
         Files.write(publicKeyFile.toPath(), publicKeySpec.getEncoded());
 
-        // Save PEM versions for interoperability
         savePemFile(privateKeyPemFile, "PRIVATE KEY", keyPair.getPrivate().getEncoded());
         setRestrictedPermissions(privateKeyPemFile);
         savePemFile(publicKeyPemFile, "PUBLIC KEY", keyPair.getPublic().getEncoded());
 
         log.info("RSA key pair generated in: {}", keyDir.getAbsolutePath());
 
-        // Show confirmation
         new MessageDialogBuilder()
                 .setTitle("RSA Keys Generated")
                 .setText("RSA key pair successfully generated in:\n" + keyDir.getAbsolutePath())
@@ -437,17 +829,15 @@ public class SetupWizard {
 
     private static void setRestrictedPermissions(File file) {
         try {
-            // Make the file readable/writable only by owner
-            boolean result = file.setReadable(false, false) && // Not readable by anyone
-                    file.setReadable(true, true) &&  // Readable by owner
-                    file.setWritable(false, false) && // Not writable by anyone
-                    file.setWritable(true, true);    // Writable by owner
+            boolean result = file.setReadable(false, false) &&
+                    file.setReadable(true, true) &&
+                    file.setWritable(false, false) &&
+                    file.setWritable(true, true);
 
             if (!result) {
                 log.warn("Could not set restrictive permissions on: {}", file.getPath());
             }
         } catch (Exception e) {
-            // This may fail on some platforms
             log.warn("Failed to set restricted permissions on: {}", file.getPath(), e);
         }
     }
