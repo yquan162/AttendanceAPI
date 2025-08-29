@@ -1,4 +1,4 @@
-FROM gradle:7.4.2-jdk17-alpine
+FROM gradle:7.4.2-jdk17-amazoncorretto
 
 # DISABLE GRADLE DAEMON from the start
 ENV GRADLE_OPTS="-Dorg.gradle.daemon=false"
