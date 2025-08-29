@@ -6,6 +6,9 @@ WORKDIR /app
 # Copy the Gradle wrapper and source code
 COPY . .
 
+#set permission
+RUN chmod +x ./gradlew
+
 # Expose the application port
 EXPOSE 8080
 
