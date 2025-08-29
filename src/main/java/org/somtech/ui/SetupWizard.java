@@ -11,6 +11,8 @@ import com.googlecode.lanterna.terminal.Terminal;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.somtech.config.DataSourceConfiguration;
+import org.somtech.service.EmailService;
+import org.springframework.context.ApplicationContext;
 
 import java.io.File;
 import java.io.IOException;
@@ -29,6 +31,7 @@ public class SetupWizard {
     private static final Logger log = LoggerFactory.getLogger(SetupWizard.class);
     private static Screen screen;
     private static WindowBasedTextGUI textGUI;
+    private static ApplicationContext applicationContext;
 
     private static final String DEFAULT_PROPERTIES_TEMPLATE = """
             # JWT Configuration
@@ -118,6 +121,14 @@ public class SetupWizard {
             spring.task.scheduling.pool.size=5
             """;
 
+    /**
+     * Set the Spring ApplicationContext for accessing services
+     * Call this from your main application after Spring context is loaded
+     */
+    public static void setApplicationContext(ApplicationContext context) {
+        applicationContext = context;
+    }
+
     public static void runSetupIfNeeded() throws IOException {
         String currentDir = System.getProperty("user.dir");
         Path propertiesPath = Paths.get(currentDir, "application.properties");
@@ -133,6 +144,7 @@ public class SetupWizard {
         log.info("Credentials path exists: {}", credentialsExists);
 
         if (!propertiesExists && !devPropertiesExists) {
+            // Full setup needed
             initializeLanterna();
             try {
                 runSetupWizard(propertiesPath);
@@ -140,77 +152,215 @@ public class SetupWizard {
                 log.error("Error during setup: {}", e.getMessage(), e);
                 if (screen != null) {
                     try {
-                        new MessageDialogBuilder()
-                                .setTitle("Setup Error")
-                                .setText("An error occurred during setup: " + e.getMessage() +
-                                        "\n\nPlease check the logs for more details.")
-                                .addButton(MessageDialogButton.OK)
-                                .build()
-                                .showDialog(textGUI);
+                        showErrorMessage("Setup Error",
+                                "An error occurred during setup: " + e.getMessage() +
+                                        "\n\nPlease check the logs for more details.");
                     } catch (Exception dialogEx) {
                         log.error("Failed to show error dialog: {}", dialogEx.getMessage());
                     }
                 }
             } finally {
-                if (screen != null) {
-                    try {
-                        screen.stopScreen();
-                    } catch (IOException e) {
-                        log.error("Failed to stop screen: {}", e.getMessage());
-                    }
-                }
+                cleanupLanterna();
             }
         } else if (!credentialsExists) {
+            // Only credentials setup needed
             initializeLanterna();
             try {
                 configureEmailCredentials();
+                showCredentialsConfiguredMessage();
             } catch (Exception e) {
                 log.error("Error during credentials setup: {}", e.getMessage(), e);
                 if (screen != null) {
                     try {
-                        new MessageDialogBuilder()
-                                .setTitle("Credentials Setup Error")
-                                .setText("An error occurred during credentials setup: " + e.getMessage() +
-                                        "\n\nPlease check the logs for more details.")
-                                .addButton(MessageDialogButton.OK)
-                                .build()
-                                .showDialog(textGUI);
+                        showErrorMessage("Credentials Setup Error",
+                                "An error occurred during credentials setup: " + e.getMessage() +
+                                        "\n\nPlease check the logs for more details.");
                     } catch (Exception dialogEx) {
                         log.error("Failed to show error dialog: {}", dialogEx.getMessage());
                     }
                 }
             } finally {
-                if (screen != null) {
-                    try {
-                        screen.stopScreen();
-                    } catch (IOException e) {
-                        log.error("Failed to stop screen: {}", e.getMessage());
-                    }
-                }
+                cleanupLanterna();
             }
+        }
+    }
+
+    /**
+     * Initialize Gmail OAuth after Spring context is loaded
+     * This should be called from your main application
+     */
+    public static void initializeGmailIfNeeded() {
+        String currentDir = System.getProperty("user.dir");
+        Path credentialsPath = Paths.get(currentDir, "src", "main", "resources", "credentials.json");
+
+        if (!Files.exists(credentialsPath)) {
+            log.info("Gmail credentials not found - email service will not be available");
+            return;
+        }
+
+        if (applicationContext == null) {
+            log.warn("Spring ApplicationContext not available - cannot initialize Gmail");
+            return;
+        }
+
+        try {
+            EmailService emailService = applicationContext.getBean(EmailService.class);
+
+            // Check if already initialized
+            if (emailService.isGmailInitialized()) {
+                log.info("Gmail service already initialized");
+                return;
+            }
+
+            initializeLanterna();
+            try {
+                initializeGmailWithGUI(emailService);
+            } finally {
+                cleanupLanterna();
+            }
+
+        } catch (Exception e) {
+            log.error("Failed to initialize Gmail service: {}", e.getMessage());
+        }
+    }
+
+    private static void initializeGmailWithGUI(EmailService emailService) {
+        MessageDialogButton choice = new MessageDialogBuilder()
+                .setTitle("Gmail Service Initialization")
+                .setText("Would you like to initialize Gmail OAuth now?\n\n" +
+                        "This will open a browser window for Google authorization.\n" +
+                        "Email notifications will not work until this is completed.\n\n" +
+                        "You can skip this and initialize Gmail later.")
+                .addButton(MessageDialogButton.Yes)
+                .addButton(MessageDialogButton.No)
+                .build()
+                .showDialog(textGUI);
+
+        if (choice == MessageDialogButton.Yes) {
+            try {
+                new MessageDialogBuilder()
+                        .setTitle("Gmail Authorization")
+                        .setText("A browser window will open for Google authorization.\n\n" +
+                                "Steps:\n" +
+                                "1. Complete the OAuth flow in your browser\n" +
+                                "2. Grant the requested permissions\n" +
+                                "3. Return here when authorization is complete\n\n" +
+                                "Click OK to proceed...")
+                        .addButton(MessageDialogButton.OK)
+                        .build()
+                        .showDialog(textGUI);
+
+                // Initialize Gmail service - this will trigger OAuth
+                emailService.initializeConnection();
+
+                new MessageDialogBuilder()
+                        .setTitle("Gmail Initialized Successfully")
+                        .setText("Gmail service has been successfully initialized!\n\n" +
+                                "Email notifications are now ready to use.\n" +
+                                "The application will remember this authorization.")
+                        .addButton(MessageDialogButton.OK)
+                        .build()
+                        .showDialog(textGUI);
+
+                log.info("Gmail OAuth initialization completed successfully");
+
+            } catch (Exception e) {
+                log.error("Failed to initialize Gmail service: {}", e.getMessage());
+
+                String errorMessage = e.getMessage();
+                if (errorMessage.contains("credentials.json")) {
+                    errorMessage = "Gmail credentials file issue. Please check your credentials.json file.";
+                } else if (errorMessage.contains("OAuth")) {
+                    errorMessage = "OAuth authorization failed. Please try again and complete the browser authorization.";
+                } else if (errorMessage.contains("network") || errorMessage.contains("connection")) {
+                    errorMessage = "Network connection issue. Please check your internet connection.";
+                }
+
+                new MessageDialogBuilder()
+                        .setTitle("Gmail Initialization Failed")
+                        .setText("Failed to initialize Gmail service:\n\n" + errorMessage +
+                                "\n\nEmail notifications will not work until Gmail is successfully initialized.\n" +
+                                "You can retry this later from the application menu.")
+                        .addButton(MessageDialogButton.OK)
+                        .build()
+                        .showDialog(textGUI);
+            }
+        } else {
+            new MessageDialogBuilder()
+                    .setTitle("Gmail Initialization Skipped")
+                    .setText("Gmail initialization has been skipped.\n\n" +
+                            "Email notifications will not work until Gmail OAuth is completed.\n" +
+                            "You can initialize Gmail later through the application.")
+                    .addButton(MessageDialogButton.OK)
+                    .build()
+                    .showDialog(textGUI);
+
+            log.info("User chose to skip Gmail OAuth initialization");
         }
     }
 
     private static void initializeLanterna() throws IOException {
         DefaultTerminalFactory terminalFactory = new DefaultTerminalFactory();
+        terminalFactory.setTerminalEmulatorTitle("Task Management System - Setup");
 
-        if (System.getProperty("os.name").toLowerCase().contains("win")) {
-            terminalFactory.setPreferTerminalEmulator(true);
-            terminalFactory.setForceAWTOverSwing(true);
+        // Try console terminal first if available
+        try {
+            if (System.console() != null && System.getenv("TERM") != null) {
+                terminalFactory.setForceTextTerminal(true);
+                Terminal terminal = terminalFactory.createTerminal();
+                screen = new TerminalScreen(terminal);
+                screen.startScreen();
+                textGUI = new MultiWindowTextGUI(screen);
+                log.info("Using console terminal");
+                return;
+            }
+        } catch (Exception e) {
+            log.debug("Console terminal initialization failed: {}", e.getMessage());
         }
 
+        // Try terminal emulator with OS-specific settings
         try {
+            if (System.getProperty("os.name").toLowerCase().contains("win")) {
+                terminalFactory.setPreferTerminalEmulator(true);
+                terminalFactory.setForceAWTOverSwing(true);
+            } else {
+                terminalFactory.setPreferTerminalEmulator(true);
+            }
+
             Terminal terminal = terminalFactory.createTerminal();
             screen = new TerminalScreen(terminal);
             screen.startScreen();
             textGUI = new MultiWindowTextGUI(screen);
+            log.info("Using terminal emulator");
+            return;
         } catch (IOException e) {
-            log.error("Failed to initialize terminal: {}", e.getMessage());
+            log.warn("Terminal emulator initialization failed: {}", e.getMessage());
+        }
+
+        // Final fallback: force terminal emulator
+        try {
+            terminalFactory = new DefaultTerminalFactory(); // Reset factory
+            terminalFactory.setTerminalEmulatorTitle("Task Management System - Setup");
             terminalFactory.setPreferTerminalEmulator(true);
-            Terminal terminal = terminalFactory.createTerminal();
+
+            Terminal terminal = terminalFactory.createTerminalEmulator();
             screen = new TerminalScreen(terminal);
             screen.startScreen();
             textGUI = new MultiWindowTextGUI(screen);
+            log.info("Using forced terminal emulator");
+        } catch (Exception e) {
+            log.error("All terminal initialization methods failed: {}", e.getMessage());
+            throw new IOException("Cannot initialize any terminal type: " + e.getMessage());
+        }
+    }
+
+    private static void cleanupLanterna() {
+        if (screen != null) {
+            try {
+                screen.stopScreen();
+            } catch (IOException e) {
+                log.error("Failed to stop screen: {}", e.getMessage());
+            }
         }
     }
 
@@ -260,7 +410,8 @@ public class SetupWizard {
                         "3. Set up RSA keys for JWT authentication\n" +
                         "4. Configure Gmail OAuth2 credentials\n" +
                         "5. Configure rate limiting and security features\n" +
-                        "6. Create default admin accounts")
+                        "6. Create default admin accounts\n\n" +
+                        "Gmail OAuth will be initialized after the application starts.")
                 .addButton(MessageDialogButton.OK)
                 .build()
                 .showDialog(textGUI);
@@ -269,12 +420,24 @@ public class SetupWizard {
     private static void showCompletionMessage() {
         new MessageDialogBuilder()
                 .setTitle("Setup Complete")
-                .setText("Setup completed successfully!\n\n" +
+                .setText("Initial setup completed successfully!\n\n" +
                         "IMPORTANT SECURITY NOTES:\n" +
                         "1. Change default admin passwords immediately\n" +
                         "2. Keep the JWT RSA private key secure\n" +
                         "3. Review database permissions\n" +
-                        "4. Adjust rate limiting settings if needed for your environment")
+                        "4. Adjust rate limiting settings if needed\n\n" +
+                        "Gmail OAuth will be initialized when the application starts.")
+                .addButton(MessageDialogButton.OK)
+                .build()
+                .showDialog(textGUI);
+    }
+
+    private static void showCredentialsConfiguredMessage() {
+        new MessageDialogBuilder()
+                .setTitle("Credentials Configured")
+                .setText("Gmail credentials have been configured successfully!\n\n" +
+                        "Gmail OAuth will be initialized when the application starts.\n" +
+                        "You will be prompted to complete the authorization process.")
                 .addButton(MessageDialogButton.OK)
                 .build()
                 .showDialog(textGUI);
@@ -331,16 +494,13 @@ public class SetupWizard {
 
         if ("file".equals(choice[0])) {
             if (!selectCredentialsFile()) {
-                // If file selection failed, try again
                 configureEmailCredentials();
             }
         } else if ("text".equals(choice[0])) {
             if (!enterCredentialsManually()) {
-                // If manual entry failed, try again
                 configureEmailCredentials();
             }
         } else {
-            // User chose to exit
             try {
                 if (screen != null) {
                     screen.stopScreen();
@@ -590,7 +750,6 @@ public class SetupWizard {
                 return false;
             }
 
-            // Check for the required structure: {"installed": {...}}
             if (!jsonContent.contains("\"installed\"")) {
                 showErrorMessage("Invalid Structure",
                         "The JSON must contain an 'installed' object.\n" +
@@ -598,7 +757,6 @@ public class SetupWizard {
                 return false;
             }
 
-            // Check for required OAuth2 fields within the installed object
             String[] requiredFields = {
                     "client_id",
                     "client_secret",
@@ -632,7 +790,6 @@ public class SetupWizard {
                 return result == MessageDialogButton.Yes;
             }
 
-            // Check for redirect_uris array
             if (!jsonContent.contains("redirect_uris")) {
                 MessageDialogButton result = new MessageDialogBuilder()
                         .setTitle("Missing redirect_uris")
