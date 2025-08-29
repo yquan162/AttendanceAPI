@@ -1,4 +1,4 @@
-FROM gradle:7.4.2-jdk17-temurin
+FROM gradle:jdk17-corretto
 
 # DISABLE GRADLE DAEMON from the start
 ENV GRADLE_OPTS="-Dorg.gradle.daemon=false"
