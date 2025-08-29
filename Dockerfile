@@ -1,16 +1,26 @@
 FROM gradle:7.4.2-jdk17-alpine
 
-# Set working directory
+# DISABLE GRADLE DAEMON from the start
+ENV GRADLE_OPTS="-Dorg.gradle.daemon=false"
+
+RUN echo "Starting Spring Boot application setup..."
 WORKDIR /app
 
-# Copy the Gradle wrapper and source code
-COPY . .
+COPY gradlew .
+COPY gradle gradle/
+COPY build.gradle .
+COPY settings.gradle .
 
-#set permission
-RUN chmod +x ./gradlew
+# Fix line endings and set executable
+RUN sed -i 's/\r$//' gradlew && chmod +x gradlew
 
-# Expose the application port
+# Copy source code
+COPY src src/
+
+# Verify no daemon is running (optional check)
+RUN ./gradlew --version --no-daemon
+
 EXPOSE 8080
 
-# Run the application using Gradle
-CMD ["./gradlew", "bootRun"]
+# Run without daemon
+CMD ["./gradlew", "bootRun", "--no-daemon", "--console=plain"]
