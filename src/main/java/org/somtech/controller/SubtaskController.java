@@ -37,7 +37,7 @@ import java.util.logging.Logger;
 
 @RestController
 @Tag(name = "Subtask", description = "Subtask management operations")
-@RequiresAccessLevel({0, 1, 2})
+@RequiresAccessLevel({0, 1, 2, 6})
 public class SubtaskController {
     private static final Logger LOGGER = Logger.getLogger(SubtaskController.class.getName());
 

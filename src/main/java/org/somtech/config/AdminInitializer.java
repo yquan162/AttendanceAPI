@@ -56,7 +56,7 @@ public class AdminInitializer implements CommandLineRunner {
             userDetailsService.updatePassword("admin", ADMIN_PASSWORD);
         }
 
-/*
+
         // Handle test user
         for(int i = 0; i < 25; i++) {
             if (!userDetailsService.userExists("test" + i)) {
@@ -68,8 +68,6 @@ public class AdminInitializer implements CommandLineRunner {
                 userDetailsService.updatePassword("test" + i, "test" + i);
             }
         }
- */
-
     }
 
 }

@@ -262,10 +262,10 @@ public class AdminController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Cannot modify original admin user");
         }
         String newRole = roleUpdateRequest.getNewRole();
-        if (!List.of("USER", "ADMIN", "LEAD").contains(newRole)) {
+        if (!List.of("USER", "ADMIN", "LEAD", "COLEAD").contains(newRole)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid role. Valid values: USER, ADMIN, LEAD"
+                    "Invalid role. Valid values: USER, ADMIN, LEAD, COLEAD"
             );
         }
         return userRepository.findById(id)
