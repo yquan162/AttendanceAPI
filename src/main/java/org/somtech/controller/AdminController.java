@@ -876,4 +876,183 @@ public class AdminController {
 
         return ResponseEntity.ok(response);
     }
+    @GetMapping("/users/{identifier}/unattended-meetings")
+    @Operation(
+            summary = "Get user's unattended meetings",
+            description = "Retrieve meetings that a user should have attended but didn't (Admin only)",
+            parameters = {
+                    @Parameter(name = "identifier", description = "Username or User ID", example = "john_doe"),
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Items per page", example = "10"),
+                    @Parameter(name = "sort", description = "Sort field,direction", example = "createdAt,desc")
+            }
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Unattended meetings retrieved",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = PaginatedResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "User not found"
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1, 2})
+    public ResponseEntity<PaginatedResponse<MeetingDto>> getUserUnattendedMeetings(
+            @PathVariable String identifier,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "createdAt,desc") String sort) {
+
+        // Find user by username or ID
+        User user = findUserByIdentifier(identifier);
+
+        // Get user's subteam information
+        List<String> subteamNames = new ArrayList<>();
+        List<Long> subteamIds = new ArrayList<>();
+
+        // Collect subteam names and IDs from all relationships
+        user.getLeadingSubteams().forEach(subteam -> {
+            subteamNames.add(subteam.getName());
+            subteamIds.add(subteam.getId());
+        });
+
+        user.getCoLeadingSubteams().forEach(coLead -> {
+            String name = coLead.getSubteam().getName();
+            Long id = coLead.getSubteam().getId();
+            if (!subteamNames.contains(name)) {
+                subteamNames.add(name);
+            }
+            if (!subteamIds.contains(id)) {
+                subteamIds.add(id);
+            }
+        });
+
+        user.getMemberSubteams().forEach(member -> {
+            String name = member.getSubteam().getName();
+            Long id = member.getSubteam().getId();
+            if (!subteamNames.contains(name)) {
+                subteamNames.add(name);
+            }
+            if (!subteamIds.contains(id)) {
+                subteamIds.add(id);
+            }
+        });
+
+        // Create pagination
+        String[] sortParams = sort.split(",");
+        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
+
+        // Get unattended meetings
+        Page<Meeting> meetingsPage = meetingRepository.findRelevantMeetingsNotAttendedByUser(
+                user, subteamNames, subteamIds, pageable);
+
+        List<MeetingDto> content = meetingsPage.getContent()
+                .stream()
+                .map(MeetingDto::new)
+                .toList();
+
+        // Add metadata
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("userId", user.getId());
+        metadata.put("username", user.getUsername());
+        metadata.put("totalSubteams", subteamNames.size());
+
+        PaginatedResponse<MeetingDto> response = new PaginatedResponse<>(meetingsPage, content, metadata);
+
+        return ResponseEntity.ok(response);
+    }
+    @GetMapping("/users/{identifier}/attendance-history")
+    @Operation(
+            summary = "Get user's attendance history",
+            description = "Retrieve complete attendance records for a specific user (Admin only)",
+            parameters = {
+                    @Parameter(name = "identifier", description = "Username or User ID", example = "john_doe"),
+                    @Parameter(name = "page", description = "Page number (0-based)", example = "0"),
+                    @Parameter(name = "size", description = "Items per page", example = "10"),
+                    @Parameter(name = "sort", description = "Sort field,direction", example = "timestamp,desc")
+            }
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Attendance history retrieved",
+                    content = @Content(
+                            mediaType = "application/json",
+                            schema = @Schema(implementation = PaginatedResponse.class)
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "User not found"
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1, 2})
+    public ResponseEntity<PaginatedResponse<AttendanceDto>> getUserAttendanceHistory(
+            @PathVariable String identifier,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "timestamp,desc") String sort) {
+
+        // Find user by username or ID
+        User user = findUserByIdentifier(identifier);
+
+        // Create pagination
+        String[] sortParams = sort.split(",");
+        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
+
+        // Get attendance history
+        Page<Attendance> attendancePage = attendanceRepository.findByUserWithMeeting(user, pageable);
+
+        List<AttendanceDto> content = attendancePage.getContent()
+                .stream()
+                .map(attendance -> new AttendanceDto(
+                        attendance.getUser().getId(),
+                        attendance.getUser().getUsername(),
+                        attendance.getUser().getRealName(),
+                        attendance.getTimestamp(),
+                        attendance.getStatus().toString()
+                ))
+                .toList();
+
+        // Add metadata
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("userId", user.getId());
+        metadata.put("username", user.getUsername());
+        metadata.put("totalPoints", content.stream()
+                .filter(att -> "PRESENT".equals(att.getStatus()))
+                .mapToInt(att -> {
+                    // Note: Points calculation would need meeting data
+                    // For now, we'll calculate total attendance count
+                    return 1;
+                })
+                .sum());
+
+        PaginatedResponse<AttendanceDto> response = new PaginatedResponse<>(attendancePage, content, metadata);
+
+        return ResponseEntity.ok(response);
+    }
+    /**
+     * Helper method to find user by username or ID (similar to getUserProfile)
+     */
+    private User findUserByIdentifier(String identifier) {
+        try {
+            // Try to parse as Long (ID)
+            Long userId = Long.parseLong(identifier);
+            return userRepository.findById(userId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        } catch (NumberFormatException e) {
+            // Not a number, treat as username
+            return userRepository.findByUsername(identifier)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+        }
+    }
 }

@@ -71,6 +71,17 @@ public class PaginatedResponse<T> {
         }
     }
 
+    public PaginatedResponse(List<T> content, int currentPage, int pageSize,
+                             long totalItems, int totalPages, Map<String, Object> metadata) {
+        this.content = content;
+        this.currentPage = currentPage;
+        this.pageSize = pageSize;
+        this.totalItems = totalItems;
+        this.totalPages = totalPages;
+        this.metadata = metadata;
+        this.sort = null;
+    }
+
     // Getters
     public List<T> getContent() { return content; }
     public int getCurrentPage() { return currentPage; }

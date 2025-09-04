@@ -64,6 +64,7 @@ public class MeetingController {
     private final MeetingSubteamRepository meetingSubteamRepository;
     private final CacheService cacheService;
     private final AbsenceRequestRepository absenceRequestRepository;
+    private final UserRepository userRepository;
 
     @Autowired
     public MeetingController(
@@ -71,13 +72,16 @@ public class MeetingController {
             AttendanceRepository attendanceRepository,
             SubteamRepository subteamRepository,
             MeetingSubteamRepository meetingSubteamRepository,
-            CacheService cacheService, AbsenceRequestRepository absenceRequestRepository) {
+            CacheService cacheService,
+            AbsenceRequestRepository absenceRequestRepository,
+            UserRepository userRepository) {
         this.meetingRepository = meetingRepository;
         this.attendanceRepository = attendanceRepository;
         this.subteamRepository = subteamRepository;
         this.meetingSubteamRepository = meetingSubteamRepository;
         this.cacheService = cacheService;
         this.absenceRequestRepository = absenceRequestRepository;
+        this.userRepository = userRepository;
     }
 
     @PostMapping("/meetings")
@@ -301,7 +305,7 @@ public class MeetingController {
     @GetMapping("/meetings/{token}")
     @Operation(
             summary = "Get meeting details",
-            description = "Retrieve attendance records and metadata for a specific meeting"
+            description = "Retrieve attendance records and metadata for a specific meeting, including all members who should have attended"
     )
     @ApiResponses({
             @ApiResponse(
@@ -350,28 +354,104 @@ public class MeetingController {
                         metadata.put("subteams", subteams);
                     }
 
-                    // Get paginated attendance
-                    Pageable pageable = PageRequest.of(page, size);
-                    Page<Attendance> attendancesPage = attendanceRepository.findByMeetingId(meeting.getId(), pageable);
+                    // Get all users who should have attended this meeting based on scope
+                    List<org.somtech.model.entity.User> expectedUsers = getUsersForMeetingScope(meeting);
 
-                    List<AttendanceDto> content = attendancesPage.getContent().stream()
-                            .map(a -> new AttendanceDto(
-                                    a.getUser().getId(),
-                                    a.getUser().getUsername(),
-                                    a.getUser().getRealName(),
-                                    a.getTimestamp(),
-                                    a.getStatus().name()))
+                    // Get actual attendance records
+                    Map<Long, Attendance> attendanceMap = attendanceRepository.findByMeetingIdWithUser(meeting.getId())
+                            .stream()
+                            .collect(Collectors.toMap(
+                                    a -> a.getUser().getId(),
+                                    a -> a
+                            ));
+
+                    // Create complete attendance list (present, excused, and absent)
+                    List<AttendanceDto> allAttendanceRecords = expectedUsers.stream()
+                            .map(user -> {
+                                Attendance attendance = attendanceMap.get(user.getId());
+                                if (attendance != null) {
+                                    // User has an attendance record (present or excused)
+                                    return new AttendanceDto(
+                                            user.getId(),
+                                            user.getUsername(),
+                                            user.getRealName(),
+                                            attendance.getTimestamp(),
+                                            attendance.getStatus().name()
+                                    );
+                                } else {
+                                    // User is absent - no attendance record
+                                    return new AttendanceDto(
+                                            user.getId(),
+                                            user.getUsername(),
+                                            user.getRealName(),
+                                            null, // No timestamp for absent users
+                                            "ABSENT"
+                                    );
+                                }
+                            })
                             .collect(Collectors.toList());
 
+                    // Apply pagination manually since we're working with a combined list
+                    int totalElements = allAttendanceRecords.size();
+                    int fromIndex = page * size;
+                    int toIndex = Math.min(fromIndex + size, totalElements);
+
+                    List<AttendanceDto> paginatedContent = allAttendanceRecords.subList(fromIndex, toIndex);
+
+                    // Create custom paginated response
                     PaginatedResponse<AttendanceDto> response = new PaginatedResponse<>(
-                            attendancesPage, content, metadata
+                            paginatedContent,
+                            page,
+                            size,
+                            totalElements,
+                            (int) Math.ceil((double) totalElements / size),
+                            metadata
                     );
 
                     return ResponseEntity.ok(response);
                 })
                 .orElse(ResponseEntity.notFound().build());
     }
+    /**
+     * Get all users who should attend a meeting based on its scope
+     */
+    private List<org.somtech.model.entity.User> getUsersForMeetingScope(Meeting meeting) {
+        switch (meeting.getScope()) {
+            case GLOBAL:
+                // All users should attend global meetings
+                return userRepository.findAll();
 
+            case SUBTEAM:
+                // Users from the single subteam
+                if (meeting.getSubteam() != null) {
+                    // You'll need to add this method to UserRepository
+                    return userRepository.findBySubteamName(meeting.getSubteam());
+                } else {
+                    // Fallback: try to get from MeetingSubteam associations
+                    List<MeetingSubteam> associations = meetingSubteamRepository.findByMeetingId(meeting.getId());
+                    if (!associations.isEmpty()) {
+                        return userRepository.findBySubteamId(associations.get(0).getSubteam().getId());
+                    }
+                }
+                return new ArrayList<>();
+
+            case MULTI_SUBTEAM:
+                // Users from all associated subteams
+                List<MeetingSubteam> associations = meetingSubteamRepository.findByMeetingId(meeting.getId());
+                List<Long> subteamIds = associations.stream()
+                        .map(ms -> ms.getSubteam().getId())
+                        .collect(Collectors.toList());
+
+                if (!subteamIds.isEmpty()) {
+                    return userRepository.findBySubteamIds(subteamIds);
+                }
+                return new ArrayList<>();
+
+            default:
+                log.warn("Unknown meeting scope: {}", meeting.getScope());
+                return new ArrayList<>();
+        }
+    }
     private String generateQrCode(String token) {
         try {
             return QrCodeGenerator.generateQRCodeImage(

@@ -35,4 +35,30 @@ public interface UserRepository extends JpaRepository<User, Long> {
             "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%')) " +
             "ORDER BY u.username ASC")
     List<User> findBySearchTerm(@Param("query") String query, Pageable pageable);
+    @Query("SELECT DISTINCT u FROM User u " +
+            "LEFT JOIN u.leadingSubteams ls " +
+            "LEFT JOIN u.coLeadingSubteams cls " +
+            "LEFT JOIN u.memberSubteams ms " +
+            "WHERE ls.name = :subteamName " +
+            "OR cls.subteam.name = :subteamName " +
+            "OR ms.subteam.name = :subteamName")
+    List<User> findBySubteamName(@Param("subteamName") String subteamName);
+
+    @Query("SELECT DISTINCT u FROM User u " +
+            "LEFT JOIN u.leadingSubteams ls " +
+            "LEFT JOIN u.coLeadingSubteams cls " +
+            "LEFT JOIN u.memberSubteams ms " +
+            "WHERE ls.id = :subteamId " +
+            "OR cls.subteam.id = :subteamId " +
+            "OR ms.subteam.id = :subteamId")
+    List<User> findBySubteamId(@Param("subteamId") Long subteamId);
+
+    @Query("SELECT DISTINCT u FROM User u " +
+            "LEFT JOIN u.leadingSubteams ls " +
+            "LEFT JOIN u.coLeadingSubteams cls " +
+            "LEFT JOIN u.memberSubteams ms " +
+            "WHERE ls.id IN :subteamIds " +
+            "OR cls.subteam.id IN :subteamIds " +
+            "OR ms.subteam.id IN :subteamIds")
+    List<User> findBySubteamIds(@Param("subteamIds") List<Long> subteamIds);
 }
