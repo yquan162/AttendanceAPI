@@ -317,6 +317,7 @@ public class AdminController {
         return ResponseEntity.ok(response);
     }
 
+    @SecurityRequirement(name = "Bearer Authentication")
     @PutMapping("/absences/{id}")
     @Operation(
             summary = "Process absence request",
