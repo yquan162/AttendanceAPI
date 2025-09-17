@@ -996,7 +996,7 @@ public class AdminController {
     })
     @SecurityRequirement(name = "Bearer Authentication")
     @RequiresAccessLevel({0, 1, 2})
-    public ResponseEntity<PaginatedResponse<AttendanceDto>> getUserAttendanceHistory(
+    public ResponseEntity<PaginatedResponse<AttendanceHistoryDto>> getUserAttendanceHistory(
             @PathVariable String identifier,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
@@ -1010,34 +1010,42 @@ public class AdminController {
         Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
 
-        // Get attendance history
+        // Get attendance history with meeting details
         Page<Attendance> attendancePage = attendanceRepository.findByUserWithMeeting(user, pageable);
 
-        List<AttendanceDto> content = attendancePage.getContent()
-                .stream()
-                .map(attendance -> new AttendanceDto(
-                        attendance.getUser().getId(),
-                        attendance.getUser().getUsername(),
-                        attendance.getUser().getRealName(),
-                        attendance.getTimestamp(),
-                        attendance.getStatus().toString()
+        List<AttendanceHistoryDto> content = attendancePage.getContent().stream()
+                .map(att -> new AttendanceHistoryDto(
+                        att.getTimestamp(),
+                        att.getMeeting().getMeetingType().toString(),
+                        att.getMeeting().getName(),
+                        att.getMeeting().getSubteam(),
+                        att.getMeeting().getId(),
+                        att.getMeeting().getToken(),
+                        att.getMeeting().getPoints(),
+                        att.getStatus().name()
                 ))
-                .toList();
+                .collect(Collectors.toList());
+
+        // Calculate total points from actual meeting data
+        int totalPoints = attendancePage.getContent().stream()
+                .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
+                .mapToInt(att -> att.getMeeting().getPoints())
+                .sum();
 
         // Add metadata
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("userId", user.getId());
         metadata.put("username", user.getUsername());
-        metadata.put("totalPoints", content.stream()
-                .filter(att -> "PRESENT".equals(att.getStatus()))
-                .mapToInt(att -> {
-                    // Note: Points calculation would need meeting data
-                    // For now, we'll calculate total attendance count
-                    return 1;
-                })
+        metadata.put("realName", user.getRealName());
+        metadata.put("totalPoints", totalPoints);
+        metadata.put("presentCount", attendancePage.getContent().stream()
+                .mapToInt(att -> att.getStatus() == AttendanceStatus.PRESENT ? 1 : 0)
+                .sum());
+        metadata.put("excusedCount", attendancePage.getContent().stream()
+                .mapToInt(att -> att.getStatus() == AttendanceStatus.EXCUSED ? 1 : 0)
                 .sum());
 
-        PaginatedResponse<AttendanceDto> response = new PaginatedResponse<>(attendancePage, content, metadata);
+        PaginatedResponse<AttendanceHistoryDto> response = new PaginatedResponse<>(attendancePage, content, metadata);
 
         return ResponseEntity.ok(response);
     }
