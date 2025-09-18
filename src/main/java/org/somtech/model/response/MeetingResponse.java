@@ -1,7 +1,7 @@
 package org.somtech.model.response;
 
 import org.somtech.model.enumerated.MeetingScope;
-
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class MeetingResponse {
@@ -15,6 +15,8 @@ public class MeetingResponse {
     private int points;
     private MeetingScope scope;
     private List<SubteamInfo> subteams;
+    private LocalDateTime startTime;
+    private Integer durationMinutes;
 
     public MeetingResponse() {
     }
@@ -42,47 +44,35 @@ public class MeetingResponse {
         System.out.println("Created MeetingResponse with scope: " + scope + ", type: " + type);
     }
 
-    public Long getMeetingId() {
-        return meetingId;
+    public MeetingResponse(Long meetingId, String token, String qrCodeImage,
+                           String name, String type, String customType,
+                           String customCategory, int points, MeetingScope scope,
+                           List<SubteamInfo> subteams, LocalDateTime startTime,
+                           Integer durationMinutes) {
+        this(meetingId, token, qrCodeImage, name, type, customType, customCategory, points, scope, subteams);
+        this.startTime = startTime;
+        this.durationMinutes = durationMinutes;
     }
 
-    public String getToken() {
-        return token;
-    }
-
-    public String getQrCodeImage() {
-        return qrCodeImage;
-    }
-
+    public Long getMeetingId() { return meetingId; }
+    public String getToken() { return token; }
+    public String getQrCodeImage() { return qrCodeImage; }
     public String getName() { return name; }
-
     public String getType() { return type; }
-
     public String getCustomType() { return customType; }
-
     public String getCustomCategory() { return customCategory; }
+    public int getPoints() { return points; }
+    public MeetingScope getScope() { return scope; }
+    public List<SubteamInfo> getSubteams() { return subteams; }
 
-    public int getPoints() {
-        return points;
-    }
+    public LocalDateTime getStartTime() { return startTime; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
+    public Integer getDurationMinutes() { return durationMinutes; }
+    public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
 
-    public MeetingScope getScope() {
-        return scope;
-    }
+    public void setScope(MeetingScope scope) { this.scope = scope; }
+    public void setSubteams(List<SubteamInfo> subteams) { this.subteams = subteams; }
 
-    public void setScope(MeetingScope scope) {
-        this.scope = scope;
-    }
-
-    public List<SubteamInfo> getSubteams() {
-        return subteams;
-    }
-
-    public void setSubteams(List<SubteamInfo> subteams) {
-        this.subteams = subteams;
-    }
-
-    // Static nested class for subteam info
     public static class SubteamInfo {
         private Long id;
         private String name;
@@ -92,12 +82,7 @@ public class MeetingResponse {
             this.name = name;
         }
 
-        public Long getId() {
-            return id;
-        }
-
-        public String getName() {
-            return name;
-        }
+        public Long getId() { return id; }
+        public String getName() { return name; }
     }
 }

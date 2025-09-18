@@ -99,16 +99,25 @@ public class MeetingController {
                             schema = @Schema(implementation = MeetingResponse.class),
                             examples = @ExampleObject(
                                     value = """
-                                        {
-                                            "meetingId": 5,
-                                            "token": "550e8400-e29b-41d4-a716-446655440000",
-                                            "qrCodeImage": "iVBORw0KGgoAAAANSUhEUgAAA...",
-                                            "name": "Team Workshop",
-                                            "type": "CUSTOM",
-                                            "customType": "Hackathon",
-                                            "customCategory": "Special Events",
-                                            "scope": "SUBTEAM"
-                                        }"""
+                                    {
+                                        "meetingId": 5,
+                                        "token": "550e8400-e29b-41d4-a716-446655440000",
+                                        "qrCodeImage": "iVBORw0KGgoAAAANSUhEUgAAA...",
+                                        "name": "Team Workshop",
+                                        "type": "CUSTOM",
+                                        "customType": "Hackathon",
+                                        "customCategory": "Special Events",
+                                        "points": 3,
+                                        "scope": "SUBTEAM",
+                                        "subteams": [
+                                            {
+                                                "id": 1,
+                                                "name": "SOFTWARE"
+                                            }
+                                        ],
+                                        "startTime": "2024-02-25T14:30:00",
+                                        "durationMinutes": 90
+                                    }"""
                             )
                     )
             ),
@@ -119,13 +128,13 @@ public class MeetingController {
                             mediaType = "application/json",
                             examples = @ExampleObject(
                                     value = """
-                                        {
-                                            "timestamp": "2024-02-25T14:35:22Z",
-                                            "status": 400,
-                                            "error": "Bad Request",
-                                            "message": "Subteam required for SUBTEAM scope meetings",
-                                            "path": "/api/admin/meetings"
-                                        }"""
+                                    {
+                                        "timestamp": "2024-02-25T14:35:22Z",
+                                        "status": 400,
+                                        "error": "Bad Request",
+                                        "message": "Subteam required for SUBTEAM scope meetings",
+                                        "path": "/api/admin/meetings"
+                                    }"""
                             )
                     )
             )
@@ -138,6 +147,8 @@ public class MeetingController {
         meeting.setName(request.getName());
         meeting.setCustomTypeName(request.getCustomTypeName());
         meeting.setCustomCategory(request.getCustomCategory());
+        meeting.setStartTime(request.getStartTime());
+        meeting.setDurationMinutes(request.getDurationMinutes());
 
         MeetingType meetingType = MeetingType.fromString(request.getMeetingType());
         meeting.setMeetingType(meetingType);
@@ -250,7 +261,9 @@ public class MeetingController {
                     savedMeeting.getCustomCategory(),
                     savedMeeting.getPoints(),
                     savedMeeting.getScope(),
-                    subteamInfos.isEmpty() ? null : subteamInfos
+                    subteamInfos.isEmpty() ? null : subteamInfos,
+                    savedMeeting.getStartTime(),
+                    savedMeeting.getDurationMinutes()
             );
 
             return ResponseEntity.ok(response);

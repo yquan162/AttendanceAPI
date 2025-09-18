@@ -47,6 +47,11 @@ public class Meeting {
     @OneToMany(mappedBy = "meeting", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<MeetingSubteam> meetingSubteams = new HashSet<>();
 
+    @Column(name = "start_time")
+    private LocalDateTime startTime;
+
+    @Column(name = "duration_minutes")
+    private Integer durationMinutes;
     // Getters and setters
 
     public Long getId() {
@@ -116,6 +121,11 @@ public class Meeting {
     public Set<MeetingSubteam> getMeetingSubteams() { return meetingSubteams; }
 
     public void setMeetingSubteams(Set<MeetingSubteam> meetingSubteams) { this.meetingSubteams = meetingSubteams; }
+    public LocalDateTime getStartTime() { return startTime; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
+    public Integer getDurationMinutes() { return durationMinutes; }
+    public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
+
 
     // Helper method to add a subteam to a multi-subteam meeting
     public void addSubteam(Subteam subteam) {
@@ -128,5 +138,13 @@ public class Meeting {
     // Helper method to remove a subteam from a multi-subteam meeting
     public void removeSubteam(Subteam subteam) {
         this.meetingSubteams.removeIf(ms -> ms.getSubteam().getId().equals(subteam.getId()));
+    }
+
+    public LocalDateTime getEffectiveStartTime() {
+        return startTime != null ? startTime : createdAt;
+    }
+
+    public Integer getEffectiveDurationMinutes() {
+        return durationMinutes != null ? durationMinutes : 60;
     }
 }

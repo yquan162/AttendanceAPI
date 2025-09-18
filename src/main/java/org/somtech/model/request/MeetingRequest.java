@@ -3,6 +3,7 @@ package org.somtech.model.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.somtech.model.enumerated.MeetingScope;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class MeetingRequest {
@@ -23,6 +24,12 @@ public class MeetingRequest {
 
     @Schema(description = "Points awarded (only for CUSTOM type, defaults to 1)", example = "2")
     private Integer points;
+
+    @Schema(description = "Scheduled start time", example = "2024-02-25T14:30:00")
+    private LocalDateTime startTime;
+
+    @Schema(description = "Meeting duration in minutes", example = "60")
+    private Integer durationMinutes;
 
     @Schema(
             description = "Visibility scope of the meeting",
@@ -104,6 +111,22 @@ public class MeetingRequest {
 
     public void setSubteamIds(List<Long> subteamIds) {
         this.subteamIds = subteamIds;
+    }
+
+    public LocalDateTime getStartTime() {
+        return startTime;
+    }
+
+    public void setStartTime(LocalDateTime startTime) {
+        this.startTime = startTime;
+    }
+
+    public Integer getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public void setDurationMinutes(Integer durationMinutes) {
+        this.durationMinutes = durationMinutes;
     }
 
     @Override

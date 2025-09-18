@@ -21,6 +21,11 @@ public class MeetingDto {
     private String qrCodeImage;
     private int points;
     private MeetingScope scope;
+    @Schema(description = "Scheduled start time", example = "2024-02-25T14:30:00")
+    private LocalDateTime startTime;
+
+    @Schema(description = "Meeting duration in minutes", example = "60")
+    private Integer durationMinutes;
 
     public MeetingDto() {
     }
@@ -35,13 +40,16 @@ public class MeetingDto {
         this.name = meeting.getName();
         this.points = meeting.getPoints();
         this.scope = meeting.getScope();
+        this.startTime = meeting.getStartTime();  // Add this
+        this.durationMinutes = meeting.getDurationMinutes();  // Add this
         try {
             String qrData = "https://somtech.mx/api/attendance/scan/" + this.token;
             this.qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
         } catch (Exception e) {
-            this.qrCodeImage = ""; // Consider logging the error
+            this.qrCodeImage = "";
         }
     }
+
 
     // Getters and Setters
     public Long getId() { return id; }
@@ -64,4 +72,8 @@ public class MeetingDto {
     public void setPoints(int points) { this.points = points; }
     public MeetingScope getScope() { return scope; }
     public void setScope(MeetingScope scope) { this.scope = scope; }
+    public LocalDateTime getStartTime() { return startTime; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
+    public Integer getDurationMinutes() { return durationMinutes; }
+    public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
 }
