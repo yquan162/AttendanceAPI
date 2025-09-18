@@ -38,7 +38,7 @@ public class ReminderScheduler {
         this.emailService = emailService;
     }
 
-    @Scheduled(cron = "0/5 * * * * ?")
+    @Scheduled(cron = "0 0/30 * * * ?")
     @Transactional
     public void checkAndSendReminders() {
         LOGGER.log(Level.INFO, "Running scheduled task reminder check");
@@ -94,7 +94,7 @@ public class ReminderScheduler {
         }
     }
 
-    @Scheduled(cron = "0/5 * * * * ?")
+    @Scheduled(cron = "0 0/30 * * * ?")
     @Transactional
     public void checkAndSendCompletionEmails() {
         LOGGER.log(Level.INFO, "Running scheduled task completion email check");
