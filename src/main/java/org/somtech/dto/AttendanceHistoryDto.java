@@ -9,16 +9,19 @@ public class AttendanceHistoryDto {
     private LocalDateTime timestamp;
     private String meetingType;
     private String meetingName;
-    private String subteam;      // Added
-    private Long meetingId;       // Added
-    private String meetingToken;  // Added
+    private String subteam;
+    private Long meetingId;
+    private String meetingToken;
     private int points;
     @Schema(description = "Attendance status", example = "EXCUSED")
     private String status;
+    private LocalDateTime startTime;
+    private Integer durationMinutes;
 
     public AttendanceHistoryDto(LocalDateTime timestamp, String meetingType,
                                 String meetingName, String subteam, Long meetingId,
-                                String meetingToken, int points, String status) {
+                                String meetingToken, int points, String status,
+                                LocalDateTime startTime, Integer durationMinutes) {
         this.timestamp = timestamp;
         this.meetingType = meetingType;
         this.meetingName = meetingName;
@@ -27,9 +30,10 @@ public class AttendanceHistoryDto {
         this.meetingToken = meetingToken;
         this.points = points;
         this.status = status;
+        this.startTime = startTime;
+        this.durationMinutes = durationMinutes;
     }
 
-    // Getters and Setters
     public LocalDateTime getTimestamp() { return timestamp; }
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
     public String getMeetingType() { return meetingType; }
@@ -42,4 +46,8 @@ public class AttendanceHistoryDto {
     public String getMeetingToken() { return meetingToken; }
     @JsonProperty("status")
     public String getStatus() { return status; }
+    public LocalDateTime getStartTime() { return startTime; }
+    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
+    public Integer getDurationMinutes() { return durationMinutes; }
+    public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
 }

@@ -490,7 +490,9 @@ public class UserController {
                         att.getMeeting().getId(),
                         att.getMeeting().getToken(),
                         att.getMeeting().getPoints(),
-                        att.getStatus().name()
+                        att.getStatus().name(),
+                        att.getMeeting().getStartTime(),
+                        att.getMeeting().getDurationMinutes()
                 ))
                 .collect(Collectors.toList());
 
