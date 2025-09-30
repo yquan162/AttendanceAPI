@@ -43,7 +43,7 @@ public class MeetingDto {
         this.startTime = meeting.getStartTime();  // Add this
         this.durationMinutes = meeting.getDurationMinutes();  // Add this
         try {
-            String qrData = "https://somtech.mx/api/attendance/scan/" + this.token;
+            String qrData = "https://somtech.mx/scan/" + this.token;
             this.qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
         } catch (Exception e) {
             this.qrCodeImage = "";

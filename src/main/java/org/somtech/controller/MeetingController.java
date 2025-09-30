@@ -588,18 +588,17 @@ public class MeetingController {
             @PathVariable String token,
             @Valid @RequestBody MeetingRequest request) {
         log.info("Attempting to update meeting with token: {} and request: {}", token, request);
-        cacheService.clearAllCaches(); // Consider if this is too broad - maybe evict specific caches?
 
         return meetingRepository.findByToken(token)
                 .map(meeting -> {
                     log.debug("Found meeting to update: ID {}", meeting.getId());
-                    // Store original scope for comparison if needed for complex logic, but processing should depend on final scope
-                    // MeetingScope originalScope = meeting.getScope();
 
                     // Update basic fields unconditionally from request if they exist
                     meeting.setName(request.getName());
                     if (request.getCustomTypeName() != null) meeting.setCustomTypeName(request.getCustomTypeName());
                     if (request.getCustomCategory() != null) meeting.setCustomCategory(request.getCustomCategory());
+                    if (request.getStartTime() != null) meeting.setStartTime(request.getStartTime());
+                    if (request.getDurationMinutes() != null) meeting.setDurationMinutes(request.getDurationMinutes());
 
                     // Update meeting type if provided
                     if (request.getMeetingType() != null) {
@@ -609,56 +608,39 @@ public class MeetingController {
                     }
 
                     // Update points ONLY if type is CUSTOM and points are validly provided
-                    // Use the potentially updated meetingType from above
                     if (meeting.getMeetingType() == MeetingType.CUSTOM) {
-                        if (request.getPoints() != null) { // Check if points were provided in the request
+                        if (request.getPoints() != null) {
                             if (request.getPoints() < 0) {
                                 log.warn("Invalid points value {} provided for CUSTOM meeting", request.getPoints());
                                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Points must be positive");
                             }
                             log.debug("Updating points to: {}", request.getPoints());
                             meeting.setPoints(request.getPoints());
-                            cacheService.clearMeetingCaches(token);
-                            cacheService.clearCache("userProfile");
                         }
-                        // If request.getPoints() is null for a CUSTOM meeting, decide if you want to keep old value or set a default/nullify
-                        // Current logic keeps the old value if request.getPoints() is null.
-                    } else {
-                        // If type is not custom, points might be derived or fixed.
-                        // Let's explicitly nullify points field if type is NOT custom to avoid confusion? Or set default based on type?
-                        // For now, let's assume points are only relevant/settable for CUSTOM type. The getter in MeetingResponse should handle null.
-                        // Alternatively, reset points based on the new non-CUSTOM type:
-                        // switch (meeting.getMeetingType()) {
-                        //    case GENERAL -> meeting.setPoints(2);
-                        //    case SUBTEAM, TEAM_GENERAL -> meeting.setPoints(1);
-                        // }
                     }
 
+                    // --- SCOPE AND ASSOCIATION HANDLING ---
 
-                    // --- REFACTORED SCOPE AND ASSOCIATION HANDLING ---
+                    MeetingScope requestedScope = request.getScope();
+                    MeetingScope finalScope = meeting.getScope();
 
-                    MeetingScope requestedScope = request.getScope(); // Scope from the incoming request
-                    MeetingScope finalScope = meeting.getScope(); // Assume current scope initially
-
-                    // 1. Update the scope on the meeting object if it's provided in the request
+                    // Update the scope on the meeting object if it's provided in the request
                     if (requestedScope != null) {
                         log.debug("Request scope is {}. Current meeting scope is {}.", requestedScope, meeting.getScope());
                         if (meeting.getScope() != requestedScope) {
                             log.info("Scope is changing from {} to {}", meeting.getScope(), requestedScope);
                             meeting.setScope(requestedScope);
                         }
-                        finalScope = requestedScope; // Use the requested scope for processing
+                        finalScope = requestedScope;
                     }
                     log.debug("Final scope for processing: {}", finalScope);
 
-
-                    // 2. Process associations based on the *final* scope
+                    // Process associations based on the final scope
                     if (finalScope == MeetingScope.SUBTEAM) {
                         log.debug("Processing for final scope: SUBTEAM");
-                        // Must have a valid subteam name
+
                         String subteamName = request.getSubteam();
                         if (subteamName == null || subteamName.isBlank()) {
-                            // Try to derive from ID if provided (only if exactly one ID is given)
                             if (request.getSubteamIds() != null && request.getSubteamIds().size() == 1) {
                                 log.debug("Subteam name missing, but one ID provided. Looking up name for ID: {}", request.getSubteamIds().get(0));
                                 Subteam subteam = subteamRepository.findById(request.getSubteamIds().get(0))
@@ -677,27 +659,26 @@ public class MeetingController {
 
                     } else if (finalScope == MeetingScope.MULTI_SUBTEAM) {
                         log.debug("Processing for final scope: MULTI_SUBTEAM");
-                        // Must have valid subteam IDs
+
                         List<Long> requestedIds = request.getSubteamIds();
                         if (requestedIds == null || requestedIds.isEmpty()) {
                             log.error("Subteam IDs required for MULTI_SUBTEAM scope, but none provided. Request: {}", request);
                             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one subteam ID required for MULTI_SUBTEAM scope meetings");
                         }
 
-                        // Compare current associations with requested IDs to see if update is needed
+                        // Compare current associations with requested IDs
                         java.util.Set<Long> currentSubteamIds = meetingSubteamRepository.findByMeetingId(meeting.getId())
                                 .stream().map(ms -> ms.getSubteam().getId()).collect(Collectors.toSet());
                         java.util.Set<Long> requestedSubteamIds = new java.util.HashSet<>(requestedIds);
                         log.debug("Current associated subteam IDs: {}", currentSubteamIds);
                         log.debug("Requested subteam IDs: {}", requestedSubteamIds);
 
-
                         if (!currentSubteamIds.equals(requestedSubteamIds)) {
                             log.info("MULTI_SUBTEAM IDs changed. Updating associations for meeting ID: {}", meeting.getId());
-                            // Clear existing associations
+
                             log.debug("Deleting existing associations...");
                             meetingSubteamRepository.deleteByMeetingId(meeting.getId());
-                            // Create new associations
+
                             log.debug("Creating new associations...");
                             for (Long subteamId : requestedSubteamIds) {
                                 Subteam subteam = subteamRepository.findById(subteamId)
@@ -714,34 +695,31 @@ public class MeetingController {
                         } else {
                             log.debug("MULTI_SUBTEAM IDs have not changed. Skipping association update.");
                         }
-                        // Ensure single subteam name is null for multi-subteam scope
+
                         log.debug("Setting single subteam name to null for MULTI_SUBTEAM scope.");
                         meeting.setSubteam(null);
 
                     } else { // finalScope == MeetingScope.GLOBAL
                         log.debug("Processing for final scope: GLOBAL");
-                        // Clear multi-subteam associations
+
                         log.debug("Clearing multi-subteam associations for meeting ID: {}", meeting.getId());
                         meetingSubteamRepository.deleteByMeetingId(meeting.getId());
-                        // Nullify single subteam name as well for GLOBAL
+
                         log.debug("Setting single subteam name to null for GLOBAL scope.");
                         meeting.setSubteam(null);
                     }
 
-                    // --- END REFACTORED SCOPE HANDLING ---
+                    // --- END SCOPE HANDLING ---
 
-
-                    // Save the updated meeting *after* all modifications
+                    // Save the updated meeting
                     log.debug("Saving updated meeting entity: {}", meeting);
-                    Meeting updatedMeeting = meetingRepository.save(meeting);
+                    Meeting updatedMeeting = meetingRepository.saveAndFlush(meeting);
                     log.info("Meeting ID {} updated successfully.", updatedMeeting.getId());
-
 
                     // --- Create Response ---
                     log.debug("Fetching final subteam associations for response...");
                     List<MeetingResponse.SubteamInfo> subteamInfos = new ArrayList<>();
                     if (updatedMeeting.getScope() == MeetingScope.MULTI_SUBTEAM) {
-                        // Fetch the *actually saved* associations for the response
                         subteamInfos = meetingSubteamRepository.findByMeetingId(updatedMeeting.getId())
                                 .stream()
                                 .map(ms -> {
@@ -753,32 +731,30 @@ public class MeetingController {
                     }
                     log.debug("Final subteamInfos for response: {}", subteamInfos);
 
-
                     try {
-                        // Generate QR Code (Consider doing this only if needed or cache effectively)
                         String qrData = "https://somtech.mx/scan/" + updatedMeeting.getToken();
                         log.debug("Generating QR code...");
-                        String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250); // Consider smaller size if appropriate
+                        String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
 
                         MeetingResponse response = new MeetingResponse(
                                 updatedMeeting.getId(),
                                 updatedMeeting.getToken(),
-                                qrCodeImage, // Sending base64 image in response might be large
+                                qrCodeImage,
                                 updatedMeeting.getName(),
                                 updatedMeeting.getMeetingType().toString(),
                                 updatedMeeting.getCustomTypeName(),
                                 updatedMeeting.getCustomCategory(),
                                 updatedMeeting.getPoints(),
-                                updatedMeeting.getScope(), // Use the final scope from updatedMeeting
-                                subteamInfos.isEmpty() ? null : subteamInfos // Send null if list is empty
+                                updatedMeeting.getScope(),
+                                subteamInfos.isEmpty() ? null : subteamInfos,
+                                updatedMeeting.getStartTime(),
+                                updatedMeeting.getDurationMinutes()
                         );
                         log.debug("Successfully created MeetingResponse object.");
 
                         return ResponseEntity.ok(response);
                     } catch (Exception e) {
                         log.error("Error generating QR code for meeting " + updatedMeeting.getToken(), e);
-                        // Even if QR fails, maybe return the rest of the data with a warning or null QR?
-                        // For now, throwing internal server error.
                         throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong while preparing the response (QR generation failed)");
                     }
                 })
