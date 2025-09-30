@@ -468,7 +468,7 @@ public class MeetingController {
     private String generateQrCode(String token) {
         try {
             return QrCodeGenerator.generateQRCodeImage(
-                    "https://somtech.mx/api/attendance/scan/" + token,
+                    "https://somtech.mx/scan/" + token,
                     256,
                     256
             );
