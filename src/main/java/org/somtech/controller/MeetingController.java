@@ -242,7 +242,7 @@ public class MeetingController {
         }
 
         try {
-            String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken();
+            String qrData = "https://somtech.mx/scan/" + meeting.getToken();
             String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
 
             // Generate QR code bytes for caching
@@ -541,7 +541,7 @@ public class MeetingController {
         return meetingRepository.findByToken(token)
                 .map(meeting -> {
                     try {
-                        String qrData = "https://somtech.mx/api/attendance/scan/" + meeting.getToken();
+                        String qrData = "https://somtech.mx/scan/" + meeting.getToken();
                         byte[] qrCodeBytes = QrCodeGenerator.generateQRCodeImageBytes(qrData, 256, 256);
 
                         // Store in cache with token as key
@@ -756,7 +756,7 @@ public class MeetingController {
 
                     try {
                         // Generate QR Code (Consider doing this only if needed or cache effectively)
-                        String qrData = "https://somtech.mx/api/attendance/scan/" + updatedMeeting.getToken();
+                        String qrData = "https://somtech.mx/scan/" + updatedMeeting.getToken();
                         log.debug("Generating QR code...");
                         String qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250); // Consider smaller size if appropriate
 
