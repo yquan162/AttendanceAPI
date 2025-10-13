@@ -591,12 +591,22 @@ public class MeetingController {
                 .map(meeting -> {
                     log.debug("Found meeting to update: ID {}", meeting.getId());
 
-                    // Update basic fields unconditionally from request if they exist
-                    meeting.setName(request.getName());
-                    if (request.getCustomTypeName() != null) meeting.setCustomTypeName(request.getCustomTypeName());
-                    if (request.getCustomCategory() != null) meeting.setCustomCategory(request.getCustomCategory());
-                    if (request.getStartTime() != null) meeting.setStartTime(request.getStartTime());
-                    if (request.getDurationMinutes() != null) meeting.setDurationMinutes(request.getDurationMinutes());
+                    // Update basic fields ONLY if provided in request
+                    if (request.getName() != null) {
+                        meeting.setName(request.getName());
+                    }
+                    if (request.getCustomTypeName() != null) {
+                        meeting.setCustomTypeName(request.getCustomTypeName());
+                    }
+                    if (request.getCustomCategory() != null) {
+                        meeting.setCustomCategory(request.getCustomCategory());
+                    }
+                    if (request.getStartTime() != null) {
+                        meeting.setStartTime(request.getStartTime());
+                    }
+                    if (request.getDurationMinutes() != null) {
+                        meeting.setDurationMinutes(request.getDurationMinutes());
+                    }
 
                     // Update meeting type if provided
                     if (request.getMeetingType() != null) {
@@ -606,15 +616,13 @@ public class MeetingController {
                     }
 
                     // Update points ONLY if type is CUSTOM and points are validly provided
-                    if (meeting.getMeetingType() == MeetingType.CUSTOM) {
-                        if (request.getPoints() != null) {
-                            if (request.getPoints() < 0) {
-                                log.warn("Invalid points value {} provided for CUSTOM meeting", request.getPoints());
-                                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Points must be positive");
-                            }
-                            log.debug("Updating points to: {}", request.getPoints());
-                            meeting.setPoints(request.getPoints());
+                    if (meeting.getMeetingType() == MeetingType.CUSTOM && request.getPoints() != null) {
+                        if (request.getPoints() < 0) {
+                            log.warn("Invalid points value {} provided for CUSTOM meeting", request.getPoints());
+                            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Points must be positive");
                         }
+                        log.debug("Updating points to: {}", request.getPoints());
+                        meeting.setPoints(request.getPoints());
                     }
 
                     // --- SCOPE AND ASSOCIATION HANDLING ---
@@ -633,78 +641,110 @@ public class MeetingController {
                     }
                     log.debug("Final scope for processing: {}", finalScope);
 
-                    // Process associations based on the final scope
-                    if (finalScope == MeetingScope.SUBTEAM) {
-                        log.debug("Processing for final scope: SUBTEAM");
+                    // Process associations ONLY if scope or subteam info is provided in the request
+                    if (requestedScope != null || request.getSubteamIds() != null || request.getSubteam() != null) {
+                        if (finalScope == MeetingScope.SUBTEAM) {
+                            log.debug("Processing for final scope: SUBTEAM");
 
-                        String subteamName = request.getSubteam();
-                        if (subteamName == null || subteamName.isBlank()) {
-                            if (request.getSubteamIds() != null && request.getSubteamIds().size() == 1) {
-                                log.debug("Subteam name missing, but one ID provided. Looking up name for ID: {}", request.getSubteamIds().get(0));
-                                Subteam subteam = subteamRepository.findById(request.getSubteamIds().get(0))
-                                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subteam with ID " + request.getSubteamIds().get(0) + " not found for SUBTEAM scope"));
-                                subteamName = subteam.getName();
+                            String requestedSubteamName = request.getSubteam();
+                            Subteam subteamToAssociate = null;
+
+                            if (requestedSubteamName == null || requestedSubteamName.isBlank()) {
+                                if (request.getSubteamIds() != null && request.getSubteamIds().size() == 1) {
+                                    log.debug("Subteam name missing, but one ID provided. Looking up name for ID: {}", request.getSubteamIds().get(0));
+                                    Long subteamId = request.getSubteamIds().get(0);
+                                    subteamToAssociate = subteamRepository.findById(subteamId)
+                                            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subteam with ID " + subteamId + " not found for SUBTEAM scope"));
+                                } else if (request.getSubteamIds() != null) {
+                                    // SubteamIds provided but not exactly one
+                                    log.error("Exactly one Subteam ID required for SUBTEAM scope. Request: {}", request);
+                                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Exactly one Subteam ID required for SUBTEAM scope meetings");
+                                }
+                                // If still null, only error if scope was explicitly changed to SUBTEAM
+                                if (subteamToAssociate == null && requestedScope == MeetingScope.SUBTEAM) {
+                                    log.error("Subteam name or exactly one Subteam ID required for SUBTEAM scope. Request: {}", request);
+                                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Subteam name or exactly one Subteam ID required for SUBTEAM scope meetings");
+                                }
                             } else {
-                                log.error("Subteam name or exactly one Subteam ID required for SUBTEAM scope. Request: {}", request);
-                                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Subteam name or exactly one Subteam ID required for SUBTEAM scope meetings");
+                                // Subteam name was provided, look up the subteam
+                                final String nameToFind = requestedSubteamName;
+                                subteamToAssociate = subteamRepository.findByName(nameToFind)
+                                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subteam with name " + nameToFind + " not found"));
                             }
-                        }
-                        log.debug("Setting single subteam name to: {}", subteamName);
-                        meeting.setSubteam(subteamName);
 
-                        log.debug("Clearing multi-subteam associations for meeting ID: {}", meeting.getId());
-                        meetingSubteamRepository.deleteByMeetingId(meeting.getId());
+                            if (subteamToAssociate != null) {
+                                log.debug("Setting single subteam name to: {}", subteamToAssociate.getName());
+                                meeting.setSubteam(subteamToAssociate.getName());
+                            }
 
-                    } else if (finalScope == MeetingScope.MULTI_SUBTEAM) {
-                        log.debug("Processing for final scope: MULTI_SUBTEAM");
-
-                        List<Long> requestedIds = request.getSubteamIds();
-                        if (requestedIds == null || requestedIds.isEmpty()) {
-                            log.error("Subteam IDs required for MULTI_SUBTEAM scope, but none provided. Request: {}", request);
-                            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one subteam ID required for MULTI_SUBTEAM scope meetings");
-                        }
-
-                        // Compare current associations with requested IDs
-                        java.util.Set<Long> currentSubteamIds = meetingSubteamRepository.findByMeetingId(meeting.getId())
-                                .stream().map(ms -> ms.getSubteam().getId()).collect(Collectors.toSet());
-                        java.util.Set<Long> requestedSubteamIds = new java.util.HashSet<>(requestedIds);
-                        log.debug("Current associated subteam IDs: {}", currentSubteamIds);
-                        log.debug("Requested subteam IDs: {}", requestedSubteamIds);
-
-                        if (!currentSubteamIds.equals(requestedSubteamIds)) {
-                            log.info("MULTI_SUBTEAM IDs changed. Updating associations for meeting ID: {}", meeting.getId());
-
-                            log.debug("Deleting existing associations...");
+                            // Clear existing associations
+                            log.debug("Clearing existing subteam associations for meeting ID: {}", meeting.getId());
                             meetingSubteamRepository.deleteByMeetingId(meeting.getId());
 
-                            log.debug("Creating new associations...");
-                            for (Long subteamId : requestedSubteamIds) {
-                                Subteam subteam = subteamRepository.findById(subteamId)
-                                        .orElseThrow(() -> {
-                                            log.error("Subteam with ID {} not found during MULTI_SUBTEAM update", subteamId);
-                                            return new ResponseStatusException(HttpStatus.NOT_FOUND, "Subteam with ID " + subteamId + " not found");
-                                        });
+                            // CREATE THE ASSOCIATION for SUBTEAM scope
+                            if (subteamToAssociate != null) {
                                 MeetingSubteam meetingSubteam = new MeetingSubteam();
                                 meetingSubteam.setMeeting(meeting);
-                                meetingSubteam.setSubteam(subteam);
+                                meetingSubteam.setSubteam(subteamToAssociate);
                                 meetingSubteamRepository.save(meetingSubteam);
-                                log.debug("Saved association with subteam ID: {}", subteamId);
+                                log.info("Created SUBTEAM association with subteam ID: {} ({})", subteamToAssociate.getId(), subteamToAssociate.getName());
                             }
-                        } else {
-                            log.debug("MULTI_SUBTEAM IDs have not changed. Skipping association update.");
+                        }else if (finalScope == MeetingScope.MULTI_SUBTEAM) {
+                            log.debug("Processing for final scope: MULTI_SUBTEAM");
+
+                            List<Long> requestedIds = request.getSubteamIds();
+                            if (requestedIds == null || requestedIds.isEmpty()) {
+                                // Only error if scope was explicitly changed to MULTI_SUBTEAM
+                                if (requestedScope == MeetingScope.MULTI_SUBTEAM) {
+                                    log.error("Subteam IDs required for MULTI_SUBTEAM scope, but none provided. Request: {}", request);
+                                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one subteam ID required for MULTI_SUBTEAM scope meetings");
+                                }
+                                // Otherwise, keep existing associations
+                                log.debug("No subteam IDs provided, keeping existing associations.");
+                            } else {
+                                // Compare current associations with requested IDs
+                                java.util.Set<Long> currentSubteamIds = meetingSubteamRepository.findByMeetingId(meeting.getId())
+                                        .stream().map(ms -> ms.getSubteam().getId()).collect(Collectors.toSet());
+                                java.util.Set<Long> requestedSubteamIds = new java.util.HashSet<>(requestedIds);
+                                log.debug("Current associated subteam IDs: {}", currentSubteamIds);
+                                log.debug("Requested subteam IDs: {}", requestedSubteamIds);
+
+                                if (!currentSubteamIds.equals(requestedSubteamIds)) {
+                                    log.info("MULTI_SUBTEAM IDs changed. Updating associations for meeting ID: {}", meeting.getId());
+
+                                    log.debug("Deleting existing associations...");
+                                    meetingSubteamRepository.deleteByMeetingId(meeting.getId());
+
+                                    log.debug("Creating new associations...");
+                                    for (Long subteamId : requestedSubteamIds) {
+                                        Subteam subteam = subteamRepository.findById(subteamId)
+                                                .orElseThrow(() -> {
+                                                    log.error("Subteam with ID {} not found during MULTI_SUBTEAM update", subteamId);
+                                                    return new ResponseStatusException(HttpStatus.NOT_FOUND, "Subteam with ID " + subteamId + " not found");
+                                                });
+                                        MeetingSubteam meetingSubteam = new MeetingSubteam();
+                                        meetingSubteam.setMeeting(meeting);
+                                        meetingSubteam.setSubteam(subteam);
+                                        meetingSubteamRepository.save(meetingSubteam);
+                                        log.debug("Saved association with subteam ID: {}", subteamId);
+                                    }
+                                } else {
+                                    log.debug("MULTI_SUBTEAM IDs have not changed. Skipping association update.");
+                                }
+                            }
+
+                            log.debug("Setting single subteam name to null for MULTI_SUBTEAM scope.");
+                            meeting.setSubteam(null);
+
+                        } else { // finalScope == MeetingScope.GLOBAL
+                            log.debug("Processing for final scope: GLOBAL");
+
+                            log.debug("Clearing multi-subteam associations for meeting ID: {}", meeting.getId());
+                            meetingSubteamRepository.deleteByMeetingId(meeting.getId());
+
+                            log.debug("Setting single subteam name to null for GLOBAL scope.");
+                            meeting.setSubteam(null);
                         }
-
-                        log.debug("Setting single subteam name to null for MULTI_SUBTEAM scope.");
-                        meeting.setSubteam(null);
-
-                    } else { // finalScope == MeetingScope.GLOBAL
-                        log.debug("Processing for final scope: GLOBAL");
-
-                        log.debug("Clearing multi-subteam associations for meeting ID: {}", meeting.getId());
-                        meetingSubteamRepository.deleteByMeetingId(meeting.getId());
-
-                        log.debug("Setting single subteam name to null for GLOBAL scope.");
-                        meeting.setSubteam(null);
                     }
 
                     // --- END SCOPE HANDLING ---
@@ -717,7 +757,7 @@ public class MeetingController {
                     // --- Create Response ---
                     log.debug("Fetching final subteam associations for response...");
                     List<MeetingResponse.SubteamInfo> subteamInfos = new ArrayList<>();
-                    if (updatedMeeting.getScope() == MeetingScope.MULTI_SUBTEAM) {
+                    if (updatedMeeting.getScope() == MeetingScope.MULTI_SUBTEAM || updatedMeeting.getScope() == MeetingScope.SUBTEAM) {
                         subteamInfos = meetingSubteamRepository.findByMeetingId(updatedMeeting.getId())
                                 .stream()
                                 .map(ms -> {

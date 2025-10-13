@@ -17,4 +17,5 @@ public interface SubteamRepository extends JpaRepository<Subteam, Long> {
     @Query("SELECT s FROM Subteam s LEFT JOIN FETCH s.coLeads")
     Page<Subteam> findAllWithCoLeads(Pageable pageable);
     boolean existsByNameIgnoreCase(String name);
+    Optional<Subteam> findByName(String name);
 }
