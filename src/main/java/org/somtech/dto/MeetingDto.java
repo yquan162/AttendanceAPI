@@ -7,6 +7,8 @@ import org.somtech.model.enumerated.MeetingType;
 import org.somtech.util.QrCodeGenerator;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Schema(description = "Meeting data transfer object")
 public class MeetingDto {
@@ -23,9 +25,9 @@ public class MeetingDto {
     private MeetingScope scope;
     @Schema(description = "Scheduled start time", example = "2024-02-25T14:30:00")
     private LocalDateTime startTime;
-
     @Schema(description = "Meeting duration in minutes", example = "60")
     private Integer durationMinutes;
+    private List<ScopedSubteamInfo> scopedSubteams;
 
     public MeetingDto() {
     }
@@ -40,8 +42,23 @@ public class MeetingDto {
         this.name = meeting.getName();
         this.points = meeting.getPoints();
         this.scope = meeting.getScope();
-        this.startTime = meeting.getStartTime();  // Add this
-        this.durationMinutes = meeting.getDurationMinutes();  // Add this
+        this.startTime = meeting.getStartTime();
+        this.durationMinutes = meeting.getDurationMinutes();
+
+        // Populate scopedSubteams for any subteam-scoped meeting (not GLOBAL)
+        if (meeting.getScope() != MeetingScope.GLOBAL &&
+                meeting.getMeetingSubteams() != null &&
+                !meeting.getMeetingSubteams().isEmpty()) {
+            this.scopedSubteams = meeting.getMeetingSubteams().stream()
+                    .map(ms -> new ScopedSubteamInfo(
+                            ms.getSubteam().getId(),
+                            ms.getSubteam().getName()
+                    ))
+                    .collect(Collectors.toList());
+        } else {
+            this.scopedSubteams = null;
+        }
+
         try {
             String qrData = "https://somtech.mx/scan/" + this.token;
             this.qrCodeImage = QrCodeGenerator.generateQRCodeImage(qrData, 250, 250);
@@ -49,7 +66,6 @@ public class MeetingDto {
             this.qrCodeImage = "";
         }
     }
-
 
     // Getters and Setters
     public Long getId() { return id; }
@@ -76,4 +92,19 @@ public class MeetingDto {
     public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
     public Integer getDurationMinutes() { return durationMinutes; }
     public void setDurationMinutes(Integer durationMinutes) { this.durationMinutes = durationMinutes; }
+    public List<ScopedSubteamInfo> getScopedSubteams() { return scopedSubteams; }
+    public void setScopedSubteams(List<ScopedSubteamInfo> scopedSubteams) { this.scopedSubteams = scopedSubteams; }
+
+    public static class ScopedSubteamInfo {
+        private Long id;
+        private String name;
+
+        public ScopedSubteamInfo(Long id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        public Long getId() { return id; }
+        public String getName() { return name; }
+    }
 }

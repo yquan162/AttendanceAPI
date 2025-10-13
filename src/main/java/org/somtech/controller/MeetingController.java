@@ -435,16 +435,14 @@ public class MeetingController {
                 return userRepository.findAll();
 
             case SUBTEAM:
-                // Users from the single subteam
+                // Users from the single subteam - always check MeetingSubteam associations
+                List<MeetingSubteam> subteamAssociations = meetingSubteamRepository.findByMeetingId(meeting.getId());
+                if (!subteamAssociations.isEmpty()) {
+                    return userRepository.findBySubteamId(subteamAssociations.get(0).getSubteam().getId());
+                }
+                // Fallback to subteam name if no associations exist (backward compatibility)
                 if (meeting.getSubteam() != null) {
-                    // You'll need to add this method to UserRepository
                     return userRepository.findBySubteamName(meeting.getSubteam());
-                } else {
-                    // Fallback: try to get from MeetingSubteam associations
-                    List<MeetingSubteam> associations = meetingSubteamRepository.findByMeetingId(meeting.getId());
-                    if (!associations.isEmpty()) {
-                        return userRepository.findBySubteamId(associations.get(0).getSubteam().getId());
-                    }
                 }
                 return new ArrayList<>();
 
