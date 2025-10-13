@@ -15,6 +15,7 @@ import org.somtech.dto.*;
 import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.AbsenceStatus;
 import org.somtech.model.enumerated.AttendanceStatus;
+import org.somtech.model.enumerated.MeetingScope;
 import org.somtech.model.request.*;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.repository.*;
@@ -1014,20 +1015,38 @@ public class AdminController {
         Page<Attendance> attendancePage = attendanceRepository.findByUserWithMeeting(user, pageable);
 
         List<AttendanceHistoryDto> content = attendancePage.getContent().stream()
-                .map(att -> new AttendanceHistoryDto(
-                        att.getTimestamp(),
-                        att.getMeeting().getMeetingType().toString(),
-                        att.getMeeting().getName(),
-                        att.getMeeting().getSubteam(),
-                        att.getMeeting().getId(),
-                        att.getMeeting().getToken(),
-                        att.getMeeting().getPoints(),
-                        att.getStatus().name(),
-                        att.getMeeting().getStartTime(),
-                        att.getMeeting().getDurationMinutes()
-                ))
-                .collect(Collectors.toList());
+                .map(att -> {
+                    Meeting meeting = att.getMeeting();
 
+                    // Build scopedSubteams list for any subteam-scoped meeting (not GLOBAL)
+                    List<AttendanceHistoryDto.ScopedSubteamInfo> scopedSubteams = null;
+                    if (meeting.getScope() != MeetingScope.GLOBAL &&
+                            meeting.getMeetingSubteams() != null &&
+                            !meeting.getMeetingSubteams().isEmpty()) {
+                        scopedSubteams = meeting.getMeetingSubteams().stream()
+                                .map(ms -> new AttendanceHistoryDto.ScopedSubteamInfo(
+                                        ms.getSubteam().getId(),
+                                        ms.getSubteam().getName()
+                                ))
+                                .collect(Collectors.toList());
+                    }
+
+                    return new AttendanceHistoryDto(
+                            att.getTimestamp(),
+                            meeting.getMeetingType().toString(),
+                            meeting.getName(),
+                            meeting.getSubteam(),
+                            meeting.getId(),
+                            meeting.getToken(),
+                            meeting.getPoints(),
+                            att.getStatus().name(),
+                            meeting.getStartTime(),
+                            meeting.getDurationMinutes(),
+                            meeting.getScope(),
+                            scopedSubteams
+                    );
+                })
+                .collect(Collectors.toList());
         // Calculate total points from actual meeting data
         int totalPoints = attendancePage.getContent().stream()
                 .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)

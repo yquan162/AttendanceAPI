@@ -33,8 +33,8 @@ public class AdminInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        String sysadminEmail = "sysadmin@example.com";
-        String adminEmail = "admin@example.com";
+        String sysadminEmail = "yquan162@gmail.com";
+        String adminEmail = "yquan170@gmail.com";
 
         // Handle sysadmin user
         if (!userDetailsService.userExists("sysadmin")) {
