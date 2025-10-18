@@ -1005,10 +1005,15 @@ public class AdminController {
 
         // Find user by username or ID
         User user = findUserByIdentifier(identifier);
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
 
-        // Create pagination
+        // Create pagination with safe sort parameter parsing
         String[] sortParams = sort.split(",");
-        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Sort.Direction direction = sortParams.length > 1
+                ? Sort.Direction.fromString(sortParams[1])
+                : Sort.Direction.DESC;
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
 
         // Get attendance history with meeting details
@@ -1018,12 +1023,24 @@ public class AdminController {
                 .map(att -> {
                     Meeting meeting = att.getMeeting();
 
+                    // Skip if meeting is null (should not happen, but defensive)
+                    if (meeting == null) {
+                        return null;
+                    }
+
+                    // Handle null meetingType safely (should not happen after migration)
+                    String meetingTypeStr = meeting.getMeetingType() != null
+                            ? meeting.getMeetingType().toString()
+                            : "GENERAL";
+
                     // Build scopedSubteams list for any subteam-scoped meeting (not GLOBAL)
                     List<AttendanceHistoryDto.ScopedSubteamInfo> scopedSubteams = null;
-                    if (meeting.getScope() != MeetingScope.GLOBAL &&
+                    if (meeting.getScope() != null &&
+                            meeting.getScope() != MeetingScope.GLOBAL &&
                             meeting.getMeetingSubteams() != null &&
                             !meeting.getMeetingSubteams().isEmpty()) {
                         scopedSubteams = meeting.getMeetingSubteams().stream()
+                                .filter(ms -> ms.getSubteam() != null)
                                 .map(ms -> new AttendanceHistoryDto.ScopedSubteamInfo(
                                         ms.getSubteam().getId(),
                                         ms.getSubteam().getName()
@@ -1033,24 +1050,30 @@ public class AdminController {
 
                     return new AttendanceHistoryDto(
                             att.getTimestamp(),
-                            meeting.getMeetingType().toString(),
+                            meetingTypeStr,
                             meeting.getName(),
                             meeting.getSubteam(),
                             meeting.getId(),
                             meeting.getToken(),
                             meeting.getPoints(),
-                            att.getStatus().name(),
+                            att.getStatus() != null ? att.getStatus().name() : "UNKNOWN",
                             meeting.getStartTime(),
                             meeting.getDurationMinutes(),
                             meeting.getScope(),
                             scopedSubteams
                     );
                 })
+                .filter(Objects::nonNull) // Remove any null entries from mapping
                 .collect(Collectors.toList());
+
         // Calculate total points from actual meeting data
         int totalPoints = attendancePage.getContent().stream()
                 .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
-                .mapToInt(att -> att.getMeeting().getPoints())
+                .filter(att -> att.getMeeting() != null)
+                .mapToInt(att -> {
+                    Integer points = att.getMeeting().getPoints();
+                    return points != null ? points : 0;
+                })
                 .sum();
 
         // Add metadata
@@ -1060,11 +1083,11 @@ public class AdminController {
         metadata.put("realName", user.getRealName());
         metadata.put("totalPoints", totalPoints);
         metadata.put("presentCount", attendancePage.getContent().stream()
-                .mapToInt(att -> att.getStatus() == AttendanceStatus.PRESENT ? 1 : 0)
-                .sum());
+                .filter(att -> att.getStatus() == AttendanceStatus.PRESENT)
+                .count());
         metadata.put("excusedCount", attendancePage.getContent().stream()
-                .mapToInt(att -> att.getStatus() == AttendanceStatus.EXCUSED ? 1 : 0)
-                .sum());
+                .filter(att -> att.getStatus() == AttendanceStatus.EXCUSED)
+                .count());
 
         PaginatedResponse<AttendanceHistoryDto> response = new PaginatedResponse<>(attendancePage, content, metadata);
 

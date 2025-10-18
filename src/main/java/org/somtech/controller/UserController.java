@@ -36,6 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
@@ -473,9 +474,11 @@ public class UserController {
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        // Parse sorting
+        // Parse sorting with safety check
         String[] sortParams = sort.split(",");
-        Sort.Direction direction = Sort.Direction.fromString(sortParams[1]);
+        Sort.Direction direction = sortParams.length > 1
+                ? Sort.Direction.fromString(sortParams[1])
+                : Sort.Direction.DESC;
         Pageable pageable = PageRequest.of(page, size, Sort.by(direction, sortParams[0]));
 
         Page<Attendance> attendancesPage = attendanceRepository.findByUserWithMeeting(
@@ -486,12 +489,21 @@ public class UserController {
                 .map(att -> {
                     Meeting meeting = att.getMeeting();
 
-                    // Build scopedSubteams list for any subteam-scoped meeting (not GLOBAL)
+                    if (meeting == null) {
+                        return null;
+                    }
+
+                    String meetingTypeStr = meeting.getMeetingType() != null
+                            ? meeting.getMeetingType().toString()
+                            : "GENERAL";
+
                     List<AttendanceHistoryDto.ScopedSubteamInfo> scopedSubteams = null;
-                    if (meeting.getScope() != MeetingScope.GLOBAL &&
+                    if (meeting.getScope() != null &&
+                            meeting.getScope() != MeetingScope.GLOBAL &&
                             meeting.getMeetingSubteams() != null &&
                             !meeting.getMeetingSubteams().isEmpty()) {
                         scopedSubteams = meeting.getMeetingSubteams().stream()
+                                .filter(ms -> ms.getSubteam() != null)
                                 .map(ms -> new AttendanceHistoryDto.ScopedSubteamInfo(
                                         ms.getSubteam().getId(),
                                         ms.getSubteam().getName()
@@ -501,19 +513,20 @@ public class UserController {
 
                     return new AttendanceHistoryDto(
                             att.getTimestamp(),
-                            meeting.getMeetingType().toString(),
+                            meetingTypeStr,
                             meeting.getName(),
                             meeting.getSubteam(),
                             meeting.getId(),
                             meeting.getToken(),
                             meeting.getPoints(),
-                            att.getStatus().name(),
+                            att.getStatus() != null ? att.getStatus().name() : "UNKNOWN",
                             meeting.getStartTime(),
                             meeting.getDurationMinutes(),
                             meeting.getScope(),
                             scopedSubteams
                     );
                 })
+                .filter(Objects::nonNull)
                 .collect(Collectors.toList());
 
         PaginatedResponse<AttendanceHistoryDto> response = new PaginatedResponse<>(attendancesPage, content, null);
