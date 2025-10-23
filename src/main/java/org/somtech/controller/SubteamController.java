@@ -65,8 +65,10 @@ public class SubteamController {
     @Operation(summary = "Create a new subteam")
     @SecurityRequirement(name = "Bearer Authentication")
     public ResponseEntity<SubteamResponse> createSubteam(@Valid @RequestBody CreateSubteamRequest request) {
-        Subteam subteam = subteamService.createSubteam(request.name(), request.description());
-        List<SubteamResponse.UserInfo> emptyCoLeads = Collections.emptyList(); // Use Collections.emptyList()
+        // UPDATED: Now requires teamId parameter
+        Subteam subteam = subteamService.createSubteam(request.name(), request.description(), request.teamId());
+
+        List<SubteamResponse.UserInfo> emptyCoLeads = Collections.emptyList();
 
         // Create an empty list for the content
         List<SubteamResponse.UserInfo> emptyMemberList = Collections.emptyList();
@@ -74,10 +76,11 @@ public class SubteamController {
         Pageable defaultPageable = PageRequest.of(0, 10); // Or PageRequest.of(0, 0)
         // Create a PageImpl with empty content, the default pageable, and 0 total elements
         Page<SubteamResponse.UserInfo> emptyMembersPage = new PageImpl<>(emptyMemberList, defaultPageable, 0);
+
         cacheService.clearCache("subteamList");
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new SubteamResponse(subteam, emptyCoLeads, emptyMembersPage)); // Pass the new emptyMembersPage
+                .body(new SubteamResponse(subteam, emptyCoLeads, emptyMembersPage));
     }
 
     @GetMapping
@@ -504,5 +507,48 @@ public class SubteamController {
         cacheService.evictCacheEntry("userProfile", userId.toString());
 
         return ResponseEntity.ok(new SubteamResponse(subteam, coLeads, members));
+    }
+    @PutMapping("/{subteamId}/team/{teamId}")
+    @Operation(
+            summary = "Reassign subteam to a different team",
+            description = "Move a subteam to a different parent team (propagates all members to new team/project)",
+            tags = {"Subteam"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "Subteam reassigned successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Subteam or team not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Not Found\", \"message\": \"Subteam not found\"}"
+                            )
+                    )
+            ),
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "Subteam name already exists in target team",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Conflict\", \"message\": \"A subteam with the name 'Frontend' already exists in the target team\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1})
+    public ResponseEntity<Void> reassignToTeam(
+            @Parameter(description = "Subteam ID", example = "1")
+            @PathVariable Long subteamId,
+            @Parameter(description = "New team ID", example = "2")
+            @PathVariable Long teamId) {
+
+        subteamService.reassignToTeam(subteamId, teamId);
+        return ResponseEntity.ok().build();
     }
 }

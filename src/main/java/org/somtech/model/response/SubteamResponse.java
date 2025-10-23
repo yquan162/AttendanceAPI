@@ -1,22 +1,23 @@
 package org.somtech.model.response;
 
-// Remove JsonIgnoreProperties if it was only for the old List<UserInfo> members
-// import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.somtech.model.entity.Subteam;
-import org.springframework.data.domain.Page; // Ensure this is imported
+import org.springframework.data.domain.Page;
 
-import java.util.List; // Keep for coLeads
+import java.time.LocalDateTime;
+import java.util.List;
 
 /**
- * Represents the detailed view of a subteam, including its members (paginated).
+ * Represents the detailed view of a subteam, including its members (paginated) and parent team.
  */
 public record SubteamResponse(
         Long id,
         String name,
         String description,
         UserInfo lead,
-        List<UserInfo> coLeads, // Assuming coLeads are not paginated
-        Page<UserInfo> members // CORRECT TYPE: Changed from List to Page
+        TeamInfo team,
+        List<UserInfo> coLeads,
+        Page<UserInfo> members,
+        LocalDateTime createdAt
 ) {
     /**
      * Represents basic user information for the response.
@@ -29,13 +30,20 @@ public record SubteamResponse(
     ) {}
 
     /**
+     * Represents basic team information for the response.
+     */
+    public record TeamInfo(
+            Long id,
+            String name
+    ) {}
+
+    /**
      * Constructor for SubteamResponse.
      *
      * @param subteam The Subteam entity.
      * @param coLeads List of co-lead user info.
      * @param membersPage The Page object containing member user info and pagination details.
      */
-    // Constructor now directly uses the Page object passed in
     public SubteamResponse(Subteam subteam, List<UserInfo> coLeads, Page<UserInfo> membersPage) {
         this(
                 subteam.getId(),
@@ -44,8 +52,11 @@ public record SubteamResponse(
                 subteam.getLead() != null ?
                         new UserInfo(subteam.getLead().getId(), subteam.getLead().getUsername(),
                                 subteam.getLead().getRealName(), subteam.getLead().getEmail()) : null,
+                subteam.getTeam() != null ?
+                        new TeamInfo(subteam.getTeam().getId(), subteam.getTeam().getName()) : null,
                 coLeads,
-                membersPage // CORRECT ASSIGNMENT: Assign the whole Page object
+                membersPage,
+                subteam.getCreatedAt()
         );
     }
 }

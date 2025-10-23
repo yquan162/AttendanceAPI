@@ -18,32 +18,50 @@ public class SubteamService {
     private final UserRepository userRepository;
     private final SubteamCoLeadRepository subteamCoLeadRepository;
     private final SubteamMemberRepository subteamMemberRepository;
+    private final TeamRepository teamRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    private final ProjectService projectService;
 
     @Autowired
     public SubteamService(
             SubteamRepository subteamRepository,
             UserRepository userRepository,
             SubteamCoLeadRepository subteamCoLeadRepository,
-            SubteamMemberRepository subteamMemberRepository) {
+            SubteamMemberRepository subteamMemberRepository,
+            TeamRepository teamRepository,
+            TeamMemberRepository teamMemberRepository,
+            ProjectService projectService) {
         this.subteamRepository = subteamRepository;
         this.userRepository = userRepository;
         this.subteamCoLeadRepository = subteamCoLeadRepository;
         this.subteamMemberRepository = subteamMemberRepository;
+        this.teamRepository = teamRepository;
+        this.teamMemberRepository = teamMemberRepository;
+        this.projectService = projectService;
     }
 
     @Transactional
-    public Subteam createSubteam(String name, String description) {
-        // Check if a subteam with the same name already exists
-        if (subteamRepository.existsByNameIgnoreCase(name)) {
+    public Subteam createSubteam(String name, String description, Long teamId) {
+        // Team is now REQUIRED
+        if (teamId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Team ID is required");
+        }
+
+        Team team = teamRepository.findById(teamId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Team not found"));
+
+        // Check if a subteam with the same name already exists within this team
+        if (subteamRepository.existsByTeamIdAndNameIgnoreCase(teamId, name)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
-                    "A subteam with the name '" + name + "' already exists"
+                    "A subteam with the name '" + name + "' already exists in this team"
             );
         }
 
         Subteam subteam = new Subteam();
         subteam.setName(name);
         subteam.setDescription(description);
+        subteam.setTeam(team);
         subteam.setCreatedAt(LocalDateTime.now(ZoneOffset.UTC));
         return subteamRepository.save(subteam);
     }
@@ -158,6 +176,9 @@ public class SubteamService {
 
         subteam.setLead(user);
         subteamRepository.save(subteam);
+
+        // UPWARD PROPAGATION: Add to team and project
+        propagateUpward(subteam, userId);
     }
 
     @Transactional
@@ -183,6 +204,9 @@ public class SubteamService {
         // Ensure ID is set if using composite key manually (Lombok might handle this)
         coLead.setId(new SubteamUserId(subteamId, userId));
         subteamCoLeadRepository.save(coLead);
+
+        // UPWARD PROPAGATION: Add to team and project
+        propagateUpward(subteam, userId);
     }
 
     @Transactional
@@ -216,6 +240,9 @@ public class SubteamService {
         // Ensure ID is set if using composite key manually
         member.setId(new SubteamUserId(subteamId, userId));
         subteamMemberRepository.save(member);
+
+        // UPWARD PROPAGATION: Add to team and project
+        propagateUpward(subteam, userId);
     }
 
     // --- Removal Methods ---
@@ -264,6 +291,87 @@ public class SubteamService {
         if (subteamMemberRepository.existsBySubteamIdAndUserId(subteamId, userId)) {
             SubteamUserId id = new SubteamUserId(subteamId, userId);
             subteamMemberRepository.deleteById(id);
+        }
+    }
+
+    // --- UPWARD PROPAGATION ---
+
+    // ==================== TEAM REASSIGNMENT ====================
+
+    @Transactional
+    public void reassignToTeam(Long subteamId, Long newTeamId) {
+        Subteam subteam = subteamRepository.findById(subteamId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subteam not found"));
+        Team newTeam = teamRepository.findById(newTeamId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Team not found"));
+
+        Team oldTeam = subteam.getTeam();
+        
+        // Check name uniqueness in new team
+        if (subteamRepository.existsByTeamIdAndNameIgnoreCase(newTeamId, subteam.getName())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "A subteam with the name '" + subteam.getName() + "' already exists in the target team"
+            );
+        }
+
+        // Update the team reference
+        subteam.setTeam(newTeam);
+        subteamRepository.save(subteam);
+
+        // Propagate all subteam members to new team and project (if exists)
+        if (subteam.getLead() != null) {
+            propagateUpward(subteam, subteam.getLead().getId());
+        }
+        
+        List<SubteamCoLead> coLeads = subteamCoLeadRepository.findCoLeadsBySubteamId(subteamId);
+        for (SubteamCoLead coLead : coLeads) {
+            propagateUpward(subteam, coLead.getUser().getId());
+        }
+        
+        List<SubteamMember> members = subteamMemberRepository.findBySubteamId(subteamId);
+        for (SubteamMember member : members) {
+            propagateUpward(subteam, member.getUser().getId());
+        }
+    }
+
+    // ==================== PROPAGATION HELPERS ====================
+
+    /**
+     * PROPAGATION RULE: When adding someone to a subteam, automatically add them to:
+     * 1. The parent team (if not already a member)
+     * 2. The project (if the team has a project and user not already a member)
+     */
+    private void propagateUpward(Subteam subteam, Long userId) {
+        Team team = subteam.getTeam();
+        if (team == null) {
+            return; // Should never happen due to NOT NULL constraint, but defensive
+        }
+
+        // Add to team if not already a member (and not lead/co-lead)
+        if (!teamMemberRepository.existsByTeamIdAndUserId(team.getId(), userId)) {
+            // Check if they're already a lead or co-lead of the team
+            boolean isTeamLead = team.getLead() != null && team.getLead().getId().equals(userId);
+            boolean isTeamCoLead = teamMemberRepository.existsByTeamIdAndUserId(team.getId(), userId);
+
+            // Only add as member if they don't have a higher role
+            if (!isTeamLead && !isTeamCoLead) {
+                // Note: We're not calling TeamService.addMember to avoid circular dependency issues
+                // and because this is automatic propagation, not explicit membership
+                // Just add them silently
+                TeamMember teamMember = new TeamMember();
+                teamMember.setTeam(team);
+                User user = userRepository.findById(userId)
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+                teamMember.setUser(user);
+                teamMember.setId(new TeamUserId(team.getId(), userId));
+                teamMemberRepository.save(teamMember);
+            }
+        }
+
+        // Add to project if team has a project
+        if (team.getProject() != null) {
+            projectService.addMemberIfNotExists(team.getProject().getId(), userId, ProjectMemberSource.SUBTEAM);
         }
     }
 }
