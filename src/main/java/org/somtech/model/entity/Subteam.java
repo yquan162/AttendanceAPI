@@ -10,15 +10,15 @@ import java.util.Set;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-@ToString(exclude = {"lead", "coLeads", "members"})
-@EqualsAndHashCode(exclude = {"lead", "coLeads", "members"})
+@ToString(exclude = {"lead", "coLeads", "members", "team"})
+@EqualsAndHashCode(exclude = {"lead", "coLeads", "members", "team"})
 @Entity
 public class Subteam {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String name;
 
     private String description;
@@ -26,6 +26,10 @@ public class Subteam {
     @ManyToOne
     @JoinColumn(name = "lead_id")
     private User lead;
+
+    @ManyToOne
+    @JoinColumn(name = "team_id", nullable = false)
+    private Team team;
 
     @OneToMany(mappedBy = "subteam", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<SubteamCoLead> coLeads = new HashSet<>();
