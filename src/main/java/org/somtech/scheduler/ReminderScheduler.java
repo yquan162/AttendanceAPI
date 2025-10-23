@@ -94,7 +94,7 @@ public class ReminderScheduler {
         }
     }
 
-    @Scheduled(cron = "0 0/30 * * * ?")
+    //@Scheduled(cron = "0 0/30 * * * ?") run when fixed
     @Transactional
     public void checkAndSendCompletionEmails() {
         LOGGER.log(Level.INFO, "Running scheduled task completion email check");
