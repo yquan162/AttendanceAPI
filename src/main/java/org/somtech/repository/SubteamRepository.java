@@ -4,6 +4,7 @@ import org.somtech.model.entity.Subteam;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -39,4 +40,8 @@ public interface SubteamRepository extends JpaRepository<Subteam, Long> {
     // Find subteam by name within a team
     @Query("SELECT s FROM Subteam s WHERE s.team.id = :teamId AND s.name = :name")
     Optional<Subteam> findByTeamIdAndName(@Param("teamId") Long teamId, @Param("name") String name);
+
+    @Modifying
+    @Query("DELETE FROM Subteam s WHERE s.id = :id")
+    void deleteSubteamById(@Param("id") Long id);
 }

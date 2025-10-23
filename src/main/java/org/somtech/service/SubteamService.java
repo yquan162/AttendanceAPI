@@ -246,6 +246,16 @@ public class SubteamService {
     }
 
     // --- Removal Methods ---
+    @Transactional
+    public void deleteSubteam(Long subteamId) {
+        Subteam subteam = subteamRepository.findById(subteamId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subteam not found"));
+        // Cascade deletion will handle:
+        // - SubteamCoLead (orphanRemoval = true)
+        // - SubteamMember (orphanRemoval = true)
+        // - Subtasks (via database CASCADE or JPA cascade if configured)
+        subteamRepository.delete(subteam);
+    }
 
     @Transactional
     public void removeLead(Long subteamId) {

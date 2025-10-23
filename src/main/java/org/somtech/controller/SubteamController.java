@@ -551,4 +551,36 @@ public class SubteamController {
         subteamService.reassignToTeam(subteamId, teamId);
         return ResponseEntity.ok().build();
     }
+    @DeleteMapping("/{id}")
+    @Operation(
+            summary = "Delete subteam",
+            description = "Delete a subteam (cascade deletes all subtasks, co-leads, and members)",
+            tags = {"Subteam"}
+    )
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "204",
+                    description = "Subteam deleted successfully"
+            ),
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "Subteam not found",
+                    content = @Content(
+                            mediaType = "application/json",
+                            examples = @ExampleObject(
+                                    value = "{\"error\": \"Not Found\", \"message\": \"Subteam not found\"}"
+                            )
+                    )
+            )
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    @RequiresAccessLevel({0, 1})
+    public ResponseEntity<Void> deleteSubteam(
+            @Parameter(description = "Subteam ID", example = "1")
+            @PathVariable Long id) {
+
+        subteamService.deleteSubteam(id);
+        cacheService.clearCache("subteamList");
+        return ResponseEntity.noContent().build();
+    }
 }
