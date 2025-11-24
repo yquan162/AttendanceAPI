@@ -35,7 +35,7 @@ import java.util.stream.Collectors;
 @RequiresAccessLevel({0, 1, 2})
 @SecurityRequirement(name = "Bearer Authentication")
 public class TeamController {
-    
+
     private final TeamService teamService;
     private final TeamRepository teamRepository;
     private final TeamCoLeadRepository teamCoLeadRepository;
@@ -60,9 +60,9 @@ public class TeamController {
     @Operation(summary = "Create a new team", description = "Creates a new team with optional project assignment", tags = {"Team"})
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Team created successfully",
-                    content = @Content(mediaType = "application/json", 
-                    schema = @Schema(implementation = TeamResponse.class),
-                    examples = @ExampleObject(value = """
+                    content = @Content(mediaType = "application/json",
+                            schema = @Schema(implementation = TeamResponse.class),
+                            examples = @ExampleObject(value = """
                             {
                               "name": "Engineering Team",
                               "description": "Main engineering team"
@@ -95,11 +95,18 @@ public class TeamController {
             )
             @Valid @RequestBody CreateTeamRequest request) {
         Team team = teamService.createTeam(request.name(), request.description(), request.projectId());
+
+        // Fetch co-leads for the newly created team (will be empty initially but consistent structure)
+        List<TeamResponse.UserInfo> coLeads = teamCoLeadRepository.findCoLeadsByTeamId(team.getId()).stream()
+                .map(tcl -> new TeamResponse.UserInfo(tcl.getUser().getId(), tcl.getUser().getUsername(),
+                        tcl.getUser().getRealName(), tcl.getUser().getEmail()))
+                .collect(Collectors.toList());
+
         List<TeamResponse.UserInfo> emptyMembers = Collections.emptyList();
         Page<TeamResponse.UserInfo> emptyPage = new org.springframework.data.domain.PageImpl<>(
                 emptyMembers, PageRequest.of(0, 10), 0);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(new TeamResponse(team, Collections.emptyList(), emptyPage));
+                .body(new TeamResponse(team, coLeads, emptyPage));
     }
 
     @GetMapping
@@ -111,10 +118,16 @@ public class TeamController {
         Pageable pageable = PageRequest.of(page, size);
         Page<Team> teams = teamRepository.findAll(pageable);
         Page<TeamResponse> response = teams.map(team -> {
+            // Fetch co-leads for each team
+            List<TeamResponse.UserInfo> coLeads = teamCoLeadRepository.findCoLeadsByTeamId(team.getId()).stream()
+                    .map(tcl -> new TeamResponse.UserInfo(tcl.getUser().getId(), tcl.getUser().getUsername(),
+                            tcl.getUser().getRealName(), tcl.getUser().getEmail()))
+                    .collect(Collectors.toList());
+
             List<TeamResponse.UserInfo> emptyMembers = Collections.emptyList();
             Page<TeamResponse.UserInfo> emptyPage = new org.springframework.data.domain.PageImpl<>(
                     emptyMembers, PageRequest.of(0, 10), 0);
-            return new TeamResponse(team, Collections.emptyList(), emptyPage);
+            return new TeamResponse(team, coLeads, emptyPage);
         });
         return ResponseEntity.ok(response);
     }
@@ -146,10 +159,17 @@ public class TeamController {
     @RequiresAccessLevel({0, 1})
     public ResponseEntity<TeamResponse> updateTeam(@PathVariable Long id, @Valid @RequestBody UpdateTeamRequest request) {
         Team team = teamService.updateTeam(id, request.name(), request.description());
+
+        // Fetch co-leads for the updated team
+        List<TeamResponse.UserInfo> coLeads = teamCoLeadRepository.findCoLeadsByTeamId(id).stream()
+                .map(tcl -> new TeamResponse.UserInfo(tcl.getUser().getId(), tcl.getUser().getUsername(),
+                        tcl.getUser().getRealName(), tcl.getUser().getEmail()))
+                .collect(Collectors.toList());
+
         List<TeamResponse.UserInfo> emptyMembers = Collections.emptyList();
         Page<TeamResponse.UserInfo> emptyPage = new org.springframework.data.domain.PageImpl<>(
                 emptyMembers, PageRequest.of(0, 10), 0);
-        return ResponseEntity.ok(new TeamResponse(team, Collections.emptyList(), emptyPage));
+        return ResponseEntity.ok(new TeamResponse(team, coLeads, emptyPage));
     }
 
     @DeleteMapping("/{id}")
@@ -280,28 +300,29 @@ public class TeamController {
             @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size", example = "10")
             @RequestParam(defaultValue = "10") int size) {
-        
+
         // Verify team exists
         teamService.getTeamById(teamId);
-        
+
         Pageable pageable = PageRequest.of(page, size);
         List<Subteam> subteamsList = subteamRepository.findByTeamId(teamId);
-        
+
         // Convert list to page
         int start = (int) pageable.getOffset();
         int end = Math.min((start + pageable.getPageSize()), subteamsList.size());
-        
+
         List<Subteam> pageContent = subteamsList.subList(start, Math.min(end, subteamsList.size()));
         Page<Subteam> subteamsPage = new org.springframework.data.domain.PageImpl<>(
                 pageContent, pageable, subteamsList.size());
-        
+
+        // Keep co-leads and members empty as requested
         Page<SubteamResponse> response = subteamsPage.map(subteam -> {
             List<SubteamResponse.UserInfo> emptyMembers = Collections.emptyList();
             Page<SubteamResponse.UserInfo> emptyPage = new org.springframework.data.domain.PageImpl<>(
                     emptyMembers, PageRequest.of(0, 10), 0);
             return new SubteamResponse(subteam, Collections.emptyList(), emptyPage);
         });
-        
+
         return ResponseEntity.ok(response);
     }
 }
