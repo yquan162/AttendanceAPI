@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import org.somtech.model.entity.*;
 import org.somtech.model.enumerated.SubtaskStatus;
 import org.somtech.model.request.SubtaskRequest;
+import org.somtech.model.request.UpdateSubtaskDatesRequest;
 import org.somtech.model.request.UpdateSubtaskStatusRequest;
 import org.somtech.model.response.PaginatedResponse;
 import org.somtech.model.response.SubtaskResponse;
@@ -339,5 +340,56 @@ public class SubtaskController {
         }
 
         return ResponseEntity.notFound().build();
+    }
+
+    @PatchMapping("/api/v1/tasks/{taskId}/dates")
+    @Operation(summary = "Update subtask dates (createdAt and/or dueDate)")
+    @RequiresAccessLevel(3)
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Dates updated successfully"),
+            @ApiResponse(responseCode = "404", description = "Subtask not found"),
+            @ApiResponse(responseCode = "400", description = "createdAt must be before or at dueDate")
+    })
+    @SecurityRequirement(name = "Bearer Authentication")
+    public ResponseEntity<SubtaskResponse> updateSubtaskDates(
+            @PathVariable Long taskId,
+            @Valid @RequestBody UpdateSubtaskDatesRequest request) {
+
+        Subtask subtask = subtaskRepository.findById(taskId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Subtask not found"));
+
+        // Update createdAt if provided
+        if (request.createdAt() != null) {
+            subtask.setCreatedAt(request.createdAt());
+        }
+
+        // Update dueDate if provided
+        if (request.dueDate() != null) {
+            subtask.setDueDate(request.dueDate());
+        }
+
+        // Validate that createdAt is before or at dueDate
+        if (subtask.getCreatedAt() != null && subtask.getDueDate() != null) {
+            if (subtask.getCreatedAt().isAfter(subtask.getDueDate())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "createdAt must be before or at dueDate"
+                );
+            }
+        }
+
+        Subtask updated = subtaskRepository.save(subtask);
+
+        // Clear caches
+        cacheService.clearCache("subteamTasks");
+        cacheService.clearCache("userTasks");
+
+        // Clear user profile caches for all assignees
+        List<Long> assigneeIds = subtaskRepository.findAssigneeIdsBySubtaskId(taskId);
+        for (Long assigneeId : assigneeIds) {
+            cacheService.evictCacheEntry("userProfile", assigneeId.toString());
+        }
+
+        return ResponseEntity.ok(new SubtaskResponse(updated));
     }
 }
