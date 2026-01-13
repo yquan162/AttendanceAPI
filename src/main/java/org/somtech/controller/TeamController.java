@@ -111,7 +111,7 @@ public class TeamController {
 
     @GetMapping
     @Operation(summary = "List all teams", description = "Retrieve a paginated list of all teams", tags = {"Team"})
-    @RequiresAccessLevel({0, 1, 2})
+    @RequiresAccessLevel(4) //allow users to list all teams
     public ResponseEntity<Page<TeamResponse>> getAllTeams(
             @Parameter(description = "Page number", example = "0") @RequestParam(defaultValue = "0") int page,
             @Parameter(description = "Page size", example = "10") @RequestParam(defaultValue = "10") int size) {
@@ -138,7 +138,7 @@ public class TeamController {
             @ApiResponse(responseCode = "200", description = "Team found"),
             @ApiResponse(responseCode = "404", description = "Team not found")
     })
-    @RequiresAccessLevel({0, 1, 2})
+    @RequiresAccessLevel(4) //allow users to get team details
     public ResponseEntity<TeamResponse> getTeamById(
             @Parameter(description = "Team ID", example = "1") @PathVariable Long id,
             @RequestParam(defaultValue = "0") int page,
